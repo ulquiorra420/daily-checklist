@@ -137,8 +137,10 @@ assert.strictEqual(msg(dueReminders(viP(plan(1, '2026-11-24', '15:00', { last_sl
 // timed tasks keep their time and plan id; a bad time is refused
 assert.deepStrictEqual(cleanDay({ tasks: [{ ...T('a'), time: '15:00', plan: 3 }], notes: [] }).tasks, [{ ...T('a'), time: '15:00', plan: 3 }]);
 assert.throws(() => cleanDay({ tasks: [{ ...T('a'), time: '3pm' }], notes: [] }));
-// the next day the carried task is a plain task again
-assert.deepStrictEqual(newDay({ '2026-11-24': { tasks: [{ ...T('Dentist'), time: '15:00', plan: 1 }], notes: [] } }, '2026-11-25').tasks, [T('Dentist')]);
+// a "For later" task belongs only to its own day: not carried to the next, ticked or not, and not in the "moved to today" list
+const withPlanTask = newDay({ '2026-11-24': { tasks: [T('Call bank'), { ...T('Sac loa'), time: '22:00', plan: 1 }, { ...T('Gift', true), time: '09:00', plan: 2, by: 'mum' }], notes: [] } }, '2026-11-25');
+assert.deepStrictEqual(withPlanTask.tasks, [T('Call bank')]);
+assert.deepStrictEqual(withPlanTask.carried, ['Call bank']);
 
 // ---- one tag per kind of reminder, so the phone replaces the old one instead of piling them up ----
 assert.strictEqual(dueReminders(vn, at('2026-11-24T02:00:00Z')).messages[0].tag, 'water');

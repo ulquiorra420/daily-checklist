@@ -42,14 +42,15 @@ export const starterData = () => ({});
 // people.data = { popupShown?: date }; each day is its own row in the days table:
 // Day = { tasks: [{ text, done, repeat, time?, plan?, by? }], notes: [text], carried?: [text], from?: date, legacy?: true }
 // The app creates each new day the same way (keep in sync with newDay() in index.html).
+// "For later" / "For someone else" tasks (they have a plan id) belong only to their own day: never carried over.
 export function newDay(days, date) {
   const prevKey = Object.keys(days).filter(d => d < date).sort().pop();
   const prev = days[prevKey];
   if (!prev) return { tasks: [], notes: [], carried: [] };
   return {
-    tasks: prev.tasks.filter(t => !t.done || t.repeat).map(t => ({ text: t.text, done: false, repeat: t.repeat })),
+    tasks: prev.tasks.filter(t => t.plan === undefined && (!t.done || t.repeat)).map(t => ({ text: t.text, done: false, repeat: t.repeat })),
     notes: [],
-    carried: prev.tasks.filter(t => !t.done).map(t => t.text), // unfinished yesterday, shown in the 10am reminder
+    carried: prev.tasks.filter(t => t.plan === undefined && !t.done).map(t => t.text), // unfinished yesterday, shown in the 10am reminder
     from: prevKey,
   };
 }

@@ -317,8 +317,8 @@
   </footer>
 </main>
 <script>
-  const VERSION = 15; // whole number, bump on every release so installed copies update themselves (older copies only read whole numbers)
-  const VERSION_NAME = '13.2'; // what the footer shows
+  const VERSION = 16; // whole number, bump on every release so installed copies update themselves (older copies only read whole numbers)
+  const VERSION_NAME = '13.3'; // what the footer shows
   const API = location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://daily-checklist.danganhle99.workers.dev';
 
   // Home Screen apps can keep an old copy of this page for a long time. Ask GitHub for the latest
@@ -532,9 +532,10 @@
     const prev = all[prevKey];
     if (!prev) return { tasks: [], notes: [], carried: [] };
     return {
-      tasks: prev.tasks.filter(x => !x.done || x.repeat).map(x => ({ text: x.text, done: false, repeat: x.repeat })),
+      // "For later" / "For someone else" tasks (with a plan id) stay on their own day, ticked or not
+      tasks: prev.tasks.filter(x => x.plan === undefined && (!x.done || x.repeat)).map(x => ({ text: x.text, done: false, repeat: x.repeat })),
       notes: [],
-      carried: prev.tasks.filter(x => !x.done).map(x => x.text),
+      carried: prev.tasks.filter(x => x.plan === undefined && !x.done).map(x => x.text),
       from: prevKey,
     };
   }
@@ -622,6 +623,10 @@
     addEventListener('pointercancel', end);
   }
 
+  // Opening the app clears its reminders from the lock screen (you're looking at the list anyway).
+  async function clearAllNotifications() {
+    try { for (const n of await (await navigator.serviceWorker?.getRegistration())?.getNotifications() || []) n.close(); } catch {}
+  }
   // Ticking a task off also removes its reminder from the lock screen.
   async function clearNotification(tag) {
     try { for (const n of await (await navigator.serviceWorker?.getRegistration())?.getNotifications({ tag }) || []) n.close(); } catch {}
@@ -1063,7 +1068,7 @@
 
   // ---------- refresh: every 60 s while open, every time the app is reopened, and pull-to-refresh ----------
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') { pull(); checkAppUpdate(); }
+    if (document.visibilityState === 'visible') { pull(); checkAppUpdate(); clearAllNotifications(); }
     else if (pushTimer) push();
   });
   window.addEventListener('online', pull);
@@ -1109,6 +1114,7 @@
   try { applyTextSize(localStorage.getItem('textSize') === 'big' ? 'big' : 'standard'); } catch {}
   translate();
   navigator.serviceWorker?.getRegistration().then(r => r?.update()).catch(() => {}); // pick up a new sw.js (notification grouping)
+  clearAllNotifications();
   if (token && me && days) { show('today'); renderToday(); maybePopup(); pull(); }
   else if (token) pull();
   else showPick();
