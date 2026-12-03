@@ -1,6 +1,6 @@
 // Self-check for days/rollover, reminder timing, time zones and input cleaning.
 import assert from 'node:assert';
-import { dueReminders, sentTaskMessage, defaultSettings, cleanSettings, cleanDay, localNow, newDay, fromOldFormat } from '../index.js';
+import { dueReminders, sentTaskMessage, sentStatus, defaultSettings, cleanSettings, cleanDay, localNow, newDay, fromOldFormat } from '../index.js';
 
 const T = (text, done = false, repeat = false) => ({ text, done, repeat });
 const person = (lang, tz, data, extra = {}, last = {}) =>
@@ -174,5 +174,13 @@ assert.strictEqual(sentTaskMessage(enS, 'dannyle', { id: 6, text: 'Call plumber'
 const vi = sentTaskMessage(viS, 'dannyle', { id: 5, text: 'Mua đồ', date: '2026-11-28', time: '16:00' }, vnAt('10:00'));
 assert.strictEqual(vi.title, '📩 dannyle đã gửi cho bạn một việc');
 assert.ok(vi.body.startsWith('Mua đồ · ') && vi.body.endsWith(', 16:00. Xem trong mục Sắp tới.'), vi.body);
+
+// ---- "Sent today": has the other person ticked it off? ----
+const theirDay = done => JSON.stringify({ tasks: [T('Other'), { ...T('Buy groceries', done), time: '16:00', plan: 12, by: 'dannyle' }], notes: [] });
+assert.deepStrictEqual(sentStatus({ id: 12, text: 'Buy groceries', time: '16:00', added: 1, to_name: 'mum', day: theirDay(false) }),
+  { id: 12, text: 'Buy groceries', time: '16:00', to: 'mum', inList: true, done: false });
+assert.strictEqual(sentStatus({ id: 12, text: 'Buy groceries', time: '16:00', added: 1, to_name: 'mum', day: theirDay(true) }).done, true);
+assert.deepStrictEqual(sentStatus({ id: 13, text: 'Gift', time: '18:00', added: 0, to_name: 'mum', day: null }),
+  { id: 13, text: 'Gift', time: '18:00', to: 'mum', inList: false, done: false }); // not on their list yet (app not opened)
 
 console.log('reminders + days OK');

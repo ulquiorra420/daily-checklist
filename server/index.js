@@ -121,13 +121,15 @@ async function route(req, env) {
   const data = JSON.parse(me.data); // { popupShown }
   if (m === 'GET' && p === '/me') {
     return { id: me.id, name: me.name, isAdmin: !!me.is_admin, settings: JSON.parse(me.settings),
-      recent: await recentDays(db, me.id), popupShown: data.popupShown || null, plans: await waitingPlans(db, me.id) };
+      recent: await recentDays(db, me.id), popupShown: data.popupShown || null, plans: await waitingPlans(db, me.id),
+      sentToday: await sentToday(db, me) };
   }
 
   // "For later" tasks: wait here until their day, then the app moves them into that day's list.
   // The reminder at their time is sent by the cron job (sendReminders), even if the app is never opened.
   // "For someone else": the same, but put on another person's list (person_id = them, by_id = whoever added it).
   if (m === 'GET' && p === '/plans') return waitingPlans(db, me.id);
+  if (m === 'GET' && p === '/sent-today') return sentToday(db, me);
   if (m === 'POST' && p === '/plans') {
     const text = String(body.text || '').trim(), { date, time } = body;
     if (!text || text.length > 200 || !isDate(date) || !isTime(time)) throw new HttpError(400, 'bad-plan');
@@ -279,6 +281,20 @@ async function recentDays(db, personId) {
   const { results } = await db.prepare('SELECT date, day FROM days WHERE person_id = ? ORDER BY date DESC LIMIT 2').bind(personId).all();
   return Object.fromEntries(results.map(r => [r.date, JSON.parse(r.day)]));
 }
+// Tasks this person sent to someone else for today (their own time zone), whether or not they're already in the
+// other person's list, with done = whether that person has ticked it off. Shown in the "Sent today" section.
+async function sentToday(db, me) {
+  const date = localNow(new Date(), JSON.parse(me.settings).tz).date;
+  const { results } = await db.prepare(`SELECT pl.id, pl.text, pl.time, pl.added, r.name AS to_name, d.day FROM plans pl
+      JOIN people r ON r.id = pl.person_id LEFT JOIN days d ON d.person_id = pl.person_id AND d.date = pl.date
+      WHERE pl.by_id = ?1 AND pl.person_id != ?1 AND pl.date = ?2 ORDER BY pl.time, pl.id`).bind(me.id, date).all();
+  return results.map(r => sentStatus(r));
+}
+export function sentStatus(r) { // pure, so it can be tested
+  const task = r.day ? JSON.parse(r.day).tasks.find(t => t.plan === r.id) : null;
+  return { id: r.id, text: r.text, time: r.time, to: r.to_name, inList: !!r.added, done: !!task?.done };
+}
+
 // Plans waiting for their day: this person's own ({ by: name } if someone else added it), and ones
 // they added for someone else ({ to: name }; shown in their Upcoming so they can cancel, never in their list).
 async function waitingPlans(db, personId) {

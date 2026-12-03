@@ -40,7 +40,10 @@
   .seg button[aria-pressed=true] { background:var(--accent); color:#fff; }
   #later-row { margin-top:8px; }
   #later-row input { padding:10px; }
-  #upcoming li { gap:10px; }
+  #upcoming li, #sent-today li { gap:10px; }
+  #sent-today .what { flex:1; min-width:0; overflow-wrap:anywhere; }
+  #sent-today .muted { display:block; font-size:14px; margin-top:2px; }
+  #sent-today .done-yes { color:var(--accent); }
   #upcoming .what { flex:1; min-width:0; overflow-wrap:anywhere; }
   #upcoming .muted { display:block; font-size:14px; margin-top:2px; } /* date and time on their own line, under the task */
   form { display:flex; gap:8px; }
@@ -206,6 +209,11 @@
       <button class="main" data-t="addNote" style="align-self:flex-end"></button>
     </form>
     <ul id="notes" style="margin-top:12px"></ul>
+
+    <div id="sent-box" hidden>
+      <h2 data-t="sentToday"></h2>
+      <ul id="sent-today"></ul>
+    </div>
   </section>
 
   <!-- 4. Settings -->
@@ -317,8 +325,8 @@
   </footer>
 </main>
 <script>
-  const VERSION = 16; // whole number, bump on every release so installed copies update themselves (older copies only read whole numbers)
-  const VERSION_NAME = '13.3'; // what the footer shows
+  const VERSION = 17; // whole number, bump on every release so installed copies update themselves (older copies only read whole numbers)
+  const VERSION_NAME = '13.4'; // what the footer shows
   const API = location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://daily-checklist.danganhle99.workers.dev';
 
   // Home Screen apps can keep an old copy of this page for a long time. Ask GitHub for the latest
@@ -370,7 +378,7 @@
       forOther: '👤 For someone else', whoFor: 'Who is it for?', taskName: 'Task', date: 'Date', time: 'Time', cancel: 'Cancel',
       assignHint: '⏰ Their phone gets a notification at this time, then every 15 minutes until they tick it off (until midnight).',
       pickPerson: 'Choose who it is for.', needText: 'Write the task.', addedBy: n => `Added by ${n}`, forName: n => `Sent to ${n}`,
-      assignSent: n => `Sent to ${n} ✓`,
+      assignSent: n => `Sent to ${n} ✓`, sentToday: 'Sent today', theyDone: '✅ Done', theyNotDone: 'Not done yet',
     },
     vi: {
       today: 'Hôm nay', add: 'Thêm', addPlaceholder: 'Thêm việc…', del: 'Xoá?', sure: 'Chắc chưa?',
@@ -409,7 +417,7 @@
       forOther: '👤 Cho người khác', whoFor: 'Việc này cho ai?', taskName: 'Việc cần làm', date: 'Ngày', time: 'Giờ', cancel: 'Huỷ',
       assignHint: '⏰ Điện thoại của họ sẽ nhận thông báo vào giờ này, rồi cứ 15 phút một lần cho đến khi họ đánh dấu xong (đến nửa đêm).',
       pickPerson: 'Hãy chọn người nhận.', needText: 'Hãy viết việc cần làm.', addedBy: n => `Thêm bởi ${n}`, forName: n => `Gửi cho ${n}`,
-      assignSent: n => `Đã gửi cho ${n} ✓`,
+      assignSent: n => `Đã gửi cho ${n} ✓`, sentToday: 'Đã gửi hôm nay', theyDone: '✅ Đã xong', theyNotDone: 'Chưa xong',
     },
   };
 
@@ -427,6 +435,7 @@
   let me = load('me', null);              // { id, name, isAdmin, settings }
   let days = load('days', null);          // the two most recent days: { 'YYYY-MM-DD': { tasks, notes, carried?, from? } }
   let popupShown = load('popupShown', null);
+  let sentList = load('sentToday', []);  // tasks I sent to someone else for today: [{ id, text, time, to, inList, done }]
   let plans = load('plans', []);          // "For later" tasks not yet in a day's list: [{ id, text, date, time }]
   let serverEmpty = false;                // brand-new person: no days on the server yet
   let pushTimer = null;
@@ -519,8 +528,8 @@
   };
 
   function signOut() {
-    token = me = days = popupShown = null; plans = [];
-    ['session', 'me', 'days', 'dirty', 'popupShown', 'list', 'plans'].forEach(k => localStorage.removeItem(k));
+    token = me = days = popupShown = null; plans = []; sentList = [];
+    ['session', 'me', 'days', 'dirty', 'popupShown', 'list', 'plans', 'sentToday'].forEach(k => localStorage.removeItem(k));
     showPick();
   }
 
@@ -594,6 +603,35 @@
     $('repeat-hint').textContent = addLater ? t('laterHint') : t(addRepeat ? 'repeatOn' : 'repeatOff');
     renderUpcoming();
     renderNotes(day);
+    renderSent();
+  }
+
+  // ---------- Sent today ----------
+  // What I sent to someone else for today: once it's in their list it leaves my Upcoming, so it's shown here
+  // instead, with whether they've ticked it off yet. Refreshed with everything else (every 60 s, on reopen, pull down).
+  function saveSent(list) { sentList = list; localStorage.setItem('sentToday', JSON.stringify(sentList)); }
+  function renderSent() {
+    const ul = $('sent-today');
+    $('sent-box').hidden = !sentList.length;
+    ul.textContent = '';
+    for (const p of sentList) {
+      const li = document.createElement('li');
+      li.innerHTML = '<div class="what"><span></span><span class="muted"></span></div><button aria-label="Delete">×</button>';
+      const [what, info] = li.firstChild.children;
+      what.textContent = p.text + ' — ' + t('forName')(p.to);
+      info.textContent = '⏰ ' + p.time + ' · ';
+      const st = document.createElement('span');
+      st.className = p.done ? 'done-yes' : '';
+      st.textContent = t(p.done ? 'theyDone' : 'theyNotDone');
+      info.append(st);
+      const del = li.querySelector('button');
+      if (p.inList) del.remove(); // already on their list: it's theirs now
+      else armedButton(del, t('del'), async () => {
+        try { savePlans(await api('/plans', 'DELETE', { id: p.id })); saveSent(await api('/sent-today')); } catch { status(navigator.onLine ? t('syncProblem') : t('offline')); }
+        renderToday();
+      });
+      ul.appendChild(li);
+    }
   }
 
   // ---------- drag to reorder ----------
@@ -650,7 +688,7 @@
     return true;
   }
   function renderUpcoming() {
-    const ul = $('upcoming'), list = plans.filter(p => p.to ? p.date >= today() : p.date > today());
+    const ul = $('upcoming'), list = plans.filter(p => p.date > today()); // today's sent ones are under "Sent today"
     $('upcoming-box').hidden = !list.length;
     ul.textContent = '';
     for (const p of list) {
@@ -718,6 +756,7 @@
     if (date < today() || (date === today() && time <= new Date().toTimeString().slice(0, 5))) return msg.textContent = t('pastWhen');
     try {
       savePlans(await api('/plans', 'POST', { text, date, time, for: assignTo.id }));
+      if (date === today()) saveSent(await api('/sent-today').catch(() => sentList));
       $('assign').hidden = true;
       if ($('name').value.trim() === text) $('name').value = '';
       status(t('assignSent')(assignTo.name));
@@ -806,6 +845,7 @@
       serverEmpty = !Object.keys(days).length;
       popupShown = r.popupShown;
       savePlans(r.plans || []);
+      saveSent(r.sentToday || []);
       applyTextSize(me.settings.textSize || 'standard');
       localStorage.setItem('me', JSON.stringify(me));
       localStorage.setItem('days', JSON.stringify(days));
