@@ -9,6 +9,8 @@
   :root { --bg:#f6f6f3; --card:#fff; --text:#222; --muted:#888; --accent:#2f7d5b; --danger:#c0392b; --sheet:#e4e4df; --dim:rgba(0,0,0,.5); } /* --sheet: pop-ups, a bit darker than the page so they stand out */
   @media (prefers-color-scheme: dark) { :root { --bg:#161616; --card:#222; --text:#eee; --muted:#999; --accent:#5fc595; --danger:#e57366;
     --sheet:#323235; --dim:rgba(0,0,0,.65); } } /* --sheet: pop-ups, a lighter grey so they stand out from the page */
+  /* iPhone enlarges text by itself when the phone is turned sideways; keep sizes exactly as written */
+  html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
   body { margin:0; background:var(--bg); color:var(--text); font:17px/1.4 -apple-system, system-ui, sans-serif; }
   main { max-width:480px; margin:0 auto; padding:24px 16px; }
   h1 { margin:0; font-size:26px; }
@@ -104,6 +106,7 @@
   button.wide { display:block; width:100%; padding:10px; margin:0 0 8px; border:1px solid var(--muted); border-radius:10px; background:var(--card); color:var(--text); font-size:15px; cursor:pointer; }
   /* Text size: Big */
   html.big body { zoom:1.25; }
+  html.big #live { zoom:.8; } /* the full-screen clock is sized to the screen itself: undo Big text (1.25 × 0.8 = 1) */
   #modal ul { margin:12px 0; }
   #modal li { padding:10px 14px; }
   footer { margin-top:32px; font-size:14px; color:var(--muted); }
@@ -491,8 +494,8 @@
   </footer>
 </main>
 <script>
-  const VERSION = 22; // whole number, bump on every release so installed copies update themselves (older copies only read whole numbers)
-  const VERSION_NAME = '13.9'; // what the footer shows
+  const VERSION = 23; // whole number, bump on every release so installed copies update themselves (older copies only read whole numbers)
+  const VERSION_NAME = '13.10'; // what the footer shows
   const API = location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://daily-checklist.danganhle99.workers.dev';
 
   // Home Screen apps can keep an old copy of this page for a long time. Ask GitHub for the latest
@@ -745,6 +748,11 @@
 
   // Developer's Log (menu → 📜): every version, newest first, in plain words. Add an entry with every release.
   const DEVLOG = [
+    { v: '13.10', date: '2026-12-04',
+      en: ['Fixed the Live Timer, Stopwatch and Timers being too big and cut off when turned horizontal (with Big text size on).',
+           'Fixed the app looking enlarged after leaving the clock on iPhone.'],
+      vi: ['Sửa lỗi Đồng hồ trực tiếp, Bấm giờ và Hẹn giờ bị quá to và mất một phần khi xoay ngang (khi dùng cỡ chữ Lớn).',
+           'Sửa lỗi ứng dụng bị phóng to sau khi thoát đồng hồ trên iPhone.'] },
     { v: '13.9', date: '2026-12-04',
       en: ['The welcome screen has an English / Tiếng Việt choice at the top. It changes the app\'s language straight away.',
            'Fixed: the welcome screen always shows in each person\'s own language.'],
@@ -1505,9 +1513,13 @@
     }
     liveRaf = requestAnimationFrame(tickLive);
   }
-  $('live-close').onclick = closeLive;
+  $('live-close').onclick = () => { closeLive(); scrollTo(0, 0); };
   $('live-turn').onclick = () => { liveFlip = !liveFlip; layoutLive(); };
-  addEventListener('resize', layoutLive);
+  // Turning an iPhone reports the new screen size a moment late: measure again shortly after.
+  const relayoutSoon = () => { layoutLive(); for (const ms of [100, 300, 700]) setTimeout(layoutLive, ms); };
+  addEventListener('resize', relayoutSoon);
+  addEventListener('orientationchange', relayoutSoon);
+  window.visualViewport?.addEventListener('resize', relayoutSoon);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
 
   // ---------- Welcome (once per person): turn on notifications ----------
