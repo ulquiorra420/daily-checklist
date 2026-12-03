@@ -165,6 +165,7 @@
   <button class="item" id="go-settings"><span class="ico" aria-hidden="true">⚙️</span><span data-t="settings"></span></button>
   <button class="item" id="go-archive"><span class="ico" aria-hidden="true">🗂️</span><span data-t="archive"></span></button>
   <button class="item" id="go-usage"><span class="ico" aria-hidden="true">📊</span><span data-t="usage"></span></button>
+  <button class="item" id="go-devlog"><span class="ico" aria-hidden="true">📜</span><span data-t="devlog"></span></button>
   <button class="item" id="go-help"><span class="ico" aria-hidden="true">💬</span><span data-t="help"></span></button>
 </nav>
 
@@ -422,6 +423,14 @@
     </div>
   </section>
 
+  <!-- 11. Developer's Log -->
+  <section id="devlog" hidden>
+    <button class="link back-today" data-t="backToday"></button>
+    <h1 data-t="devlog" style="margin:16px 0 4px"></h1>
+    <p class="muted" style="margin:0 0 16px" data-t="devlogIntro"></p>
+    <div id="devlog-list"></div>
+  </section>
+
   <!-- 9. How this app works -->
   <section id="guide" hidden>
     <button class="link" id="back-help" data-t="backHelp"></button>
@@ -435,8 +444,8 @@
   </footer>
 </main>
 <script>
-  const VERSION = 19; // whole number, bump on every release so installed copies update themselves (older copies only read whole numbers)
-  const VERSION_NAME = '13.6'; // what the footer shows
+  const VERSION = 20; // whole number, bump on every release so installed copies update themselves (older copies only read whole numbers)
+  const VERSION_NAME = '13.7'; // what the footer shows
   const API = location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://daily-checklist.danganhle99.workers.dev';
 
   // Home Screen apps can keep an old copy of this page for a long time. Ask GitHub for the latest
@@ -491,6 +500,7 @@
       assignSent: n => `Sent to ${n} ✓`, sentToday: 'Sent today', theyDone: '✅ Done', theyNotDone: 'Not done yet',
       checklist: 'Checklist', guideTitle: '📖 How this app works', backHelp: '← Help',
       addPicture: '📎 Add a picture', pictureProblem: "That picture couldn't be added. Try another one.",
+      devlog: "Developer's Log", devlogIntro: 'Every version of the app and what changed, newest first.', versionN: v => `Version ${v}`,
       clock: 'Clock', liveTimer: 'Live Timer', digital: 'Digital', analog: 'Analog', stopwatch: 'Stopwatch',
       start: 'Start', stop: 'Stop', reset: 'Reset', timers: 'Timers', hoursLabel: 'Hours', minutesLabel: 'Minutes',
       timerLimit: 'Up to 6 hours. You get a notification when it reaches 0.', timerZero: 'Choose how long.',
@@ -538,6 +548,7 @@
       assignSent: n => `Đã gửi cho ${n} ✓`, sentToday: 'Đã gửi hôm nay', theyDone: '✅ Đã xong', theyNotDone: 'Chưa xong',
       checklist: 'Danh sách việc', guideTitle: '📖 Cách dùng ứng dụng', backHelp: '← Trợ giúp',
       addPicture: '📎 Thêm ảnh', pictureProblem: 'Không thêm được ảnh này. Thử ảnh khác nhé.',
+      devlog: 'Nhật ký phát triển', devlogIntro: 'Mọi phiên bản của ứng dụng và những gì đã thay đổi, mới nhất ở trên.', versionN: v => `Phiên bản ${v}`,
       clock: 'Đồng hồ', liveTimer: 'Đồng hồ trực tiếp', digital: 'Số', analog: 'Kim', stopwatch: 'Bấm giờ',
       start: 'Bắt đầu', stop: 'Dừng', reset: 'Đặt lại', timers: 'Hẹn giờ', hoursLabel: 'Giờ', minutesLabel: 'Phút',
       timerLimit: 'Tối đa 6 giờ. Bạn sẽ nhận thông báo khi về 0.', timerZero: 'Hãy chọn thời gian.',
@@ -598,6 +609,7 @@
         <li><b>Settings</b>: language, text size, notifications and reminder times.</li>
         <li><b>Archive</b>: your past days.</li>
         <li><b>Usage</b>: how much space your lists use.</li>
+        <li><b>Developer's Log</b>: every version of the app and what changed.</li>
         <li><b>Help</b>: send a message to dannyle (you can add a picture, like a screenshot), and read this guide.</li>
       </ul>
       <h2>🔄 Keeping up to date</h2>
@@ -655,6 +667,7 @@
         <li><b>Cài đặt</b>: ngôn ngữ, cỡ chữ, thông báo và giờ nhắc.</li>
         <li><b>Lưu trữ</b>: những ngày đã qua.</li>
         <li><b>Dung lượng</b>: danh sách của bạn chiếm bao nhiêu chỗ.</li>
+        <li><b>Nhật ký phát triển</b>: mọi phiên bản của ứng dụng và những gì đã thay đổi.</li>
         <li><b>Trợ giúp</b>: gửi tin nhắn cho dannyle (có thể kèm ảnh, ví dụ ảnh chụp màn hình), và đọc hướng dẫn này.</li>
       </ul>
       <h2>🔄 Cập nhật</h2>
@@ -664,6 +677,127 @@
         <li>Thay đổi của bạn được lưu ngay, và hiện trên mọi điện thoại bạn đăng nhập.</li>
       </ul>`,
   };
+
+  // Developer's Log (menu → 📜): every version, newest first, in plain words. Add an entry with every release.
+  const DEVLOG = [
+    { v: '13.7', date: '2026-12-04',
+      en: ["Added the Developer's Log (this page): every version of the app and what changed."],
+      vi: ['Thêm Nhật ký phát triển (trang này): mọi phiên bản của ứng dụng và những gì đã thay đổi.'] },
+    { v: '13.6', date: '2026-12-04',
+      en: ['Added the Clock in the menu: a big Live Timer (Digital or Analog, vertical or horizontal), a Stopwatch, and Timers up to 6 hours that send a notification when they finish.',
+           'You can add a picture (like a screenshot) to a Help message.',
+           'The Archive now just shows how many tasks were done each day.',
+           'Updated the "How this app works" guide.'],
+      vi: ['Thêm Đồng hồ trong menu: Đồng hồ trực tiếp cỡ lớn (Số hoặc Kim, dọc hoặc ngang), Bấm giờ, và Hẹn giờ tối đa 6 giờ có thông báo khi xong.',
+           'Có thể thêm ảnh (ví dụ ảnh chụp màn hình) vào tin nhắn Trợ giúp.',
+           'Lưu trữ giờ chỉ hiện số việc đã xong mỗi ngày.',
+           'Cập nhật hướng dẫn "Cách dùng ứng dụng".'] },
+    { v: '13.5', date: '2026-12-04',
+      en: ['Added "How this app works" in Help: a simple guide to the whole app.',
+           'Added "Checklist" to the menu to jump straight back to today\'s list.',
+           'Fixed the Archive showing "Nothing recorded" on days the app wasn\'t opened. Those days now show what was on the list.'],
+      vi: ['Thêm "Cách dùng ứng dụng" trong Trợ giúp: hướng dẫn đơn giản cho cả ứng dụng.',
+           'Thêm "Danh sách việc" vào menu để quay lại ngay danh sách hôm nay.',
+           'Sửa lỗi Lưu trữ hiện "Không có ghi chép" vào những ngày không mở ứng dụng. Giờ những ngày đó hiện đúng danh sách hôm đó.'] },
+    { v: '13.4', date: '2026-12-04',
+      en: ['Fixed not knowing whether a task you sent to someone for today went through. A new "Sent today" section under Notes shows it, and whether they\'ve done it.'],
+      vi: ['Sửa lỗi không biết việc gửi cho người khác trong hôm nay đã gửi được chưa. Mục mới "Đã gửi hôm nay" dưới Ghi chú hiện việc đó, và họ đã làm xong chưa.'] },
+    { v: '13.3', date: '2026-11-30',
+      en: ['Fixed "For later" tasks moving to the next day when they weren\'t ticked. They now stay on their own day.',
+           'Old reminders are cleared when a new one of the same kind arrives, and when you open the app, so they pile up less on iPhone.'],
+      vi: ['Sửa lỗi việc "Để sau" bị chuyển sang ngày hôm sau khi chưa đánh dấu xong. Giờ việc chỉ ở đúng ngày của nó.',
+           'Nhắc nhở cũ được xoá khi có nhắc nhở mới cùng loại, và khi mở ứng dụng, để thông báo bớt chồng chất trên iPhone.'] },
+    { v: '13.2', date: '2026-11-26',
+      en: ['When you send someone a task, their phone gets a notification right away ("… sent you a task").',
+           'Pop-ups in light mode are a little darker so they stand out.'],
+      vi: ['Khi bạn gửi việc cho ai đó, điện thoại của họ nhận thông báo ngay ("… đã gửi cho bạn một việc").',
+           'Cửa sổ bật lên ở chế độ sáng đậm hơn một chút cho dễ nhìn.'] },
+    { v: '13.1', date: '2026-11-26',
+      en: ['Pop-ups in dark mode are a lighter grey so they stand out from the page.'],
+      vi: ['Cửa sổ bật lên ở chế độ tối có màu xám sáng hơn cho dễ nhìn.'] },
+    { v: '13', date: '2026-11-26',
+      en: ['Reminders of the same kind replace each other instead of piling up.',
+           'New Text Size setting: Big or Standard.',
+           'Hold ⠿ and drag to reorder your tasks.',
+           'New "For someone else": send a task with a date and time to a family member.',
+           'The app refreshes itself every 60 seconds instead of every 20.'],
+      vi: ['Nhắc nhở cùng loại thay thế nhau thay vì chồng chất.',
+           'Cài đặt mới Cỡ chữ: Lớn hoặc Bình thường.',
+           'Giữ ⠿ rồi kéo để đổi thứ tự việc.',
+           'Mới: "Cho người khác": gửi việc kèm ngày giờ cho người trong gia đình.',
+           'Ứng dụng tự làm mới mỗi 60 giây thay vì 20 giây.'] },
+    { v: '12', date: '2026-11-26',
+      en: ['"For later" reminders repeat every 15 minutes until you tick the task off (until midnight).'],
+      vi: ['Nhắc nhở "Để sau" lặp lại mỗi 15 phút cho đến khi bạn đánh dấu xong (đến nửa đêm).'] },
+    { v: '11', date: '2026-11-26',
+      en: ['Fixed water reminders sometimes not arriving. A missed reminder is now sent a few minutes late instead of never.',
+           'New "For later": add a task for a future date and time, with a reminder.'],
+      vi: ['Sửa lỗi nhắc uống nước đôi khi không đến. Nhắc nhở bị lỡ giờ sẽ được gửi trễ vài phút thay vì mất hẳn.',
+           'Mới: "Để sau": thêm việc cho ngày giờ sau này, có nhắc nhở.'] },
+    { v: '10', date: '2026-11-24',
+      en: ['The Archive also shows unfinished tasks, not only finished ones.',
+           'New Usage page: how much space your lists use (5 MB each).',
+           'New Help: send a message to dannyle, who marks it solved when it\'s fixed.',
+           'Menu icons line up neatly.'],
+      vi: ['Lưu trữ hiện cả việc chưa xong, không chỉ việc đã xong.',
+           'Trang mới Dung lượng: danh sách của bạn chiếm bao nhiêu chỗ (mỗi người 5 MB).',
+           'Mới: Trợ giúp: gửi tin nhắn cho dannyle, và dannyle đánh dấu đã giải quyết khi sửa xong.',
+           'Biểu tượng trong menu thẳng hàng gọn gàng.'] },
+    { v: '9', date: '2026-11-24',
+      en: ['New menu (tap ☰ or swipe from the left edge).',
+           'New Archive: look back at past days.',
+           'New Notes for each day.',
+           'At midnight, unfinished tasks move to the new day.',
+           'Tasks can repeat every day (🔁).',
+           'Morning reminder at 10:00 for what wasn\'t finished yesterday.'],
+      vi: ['Menu mới (bấm ☰ hoặc vuốt từ mép trái).',
+           'Mới: Lưu trữ: xem lại những ngày đã qua.',
+           'Mới: Ghi chú cho mỗi ngày.',
+           'Đến nửa đêm, việc chưa xong được chuyển sang ngày mới.',
+           'Việc có thể lặp lại mỗi ngày (🔁).',
+           'Nhắc buổi sáng lúc 10:00 về những việc hôm qua chưa xong.'] },
+    { v: '8', date: '2026-11-24',
+      en: ['The PIN box fits the screen.', 'Stopped the iPhone zooming in when you tap a text box.'],
+      vi: ['Ô nhập PIN vừa màn hình.', 'iPhone không còn tự phóng to khi bấm vào ô nhập chữ.'] },
+    { v: '7', date: '2026-11-24',
+      en: ['Each family member has their own profile and list, protected by a 4-digit PIN.',
+           'Reminders on your phone: drink water, and what\'s still left to do in the evening.'],
+      vi: ['Mỗi người trong gia đình có hồ sơ và danh sách riêng, bảo vệ bằng mã PIN 4 số.',
+           'Nhắc nhở trên điện thoại: uống nước, và những việc còn lại vào buổi tối.'] },
+    { v: '6', date: '2026-11-23',
+      en: ['Pulling down to refresh also checks for a new version of the app.'],
+      vi: ['Kéo xuống để làm mới cũng kiểm tra phiên bản mới của ứng dụng.'] },
+    { v: '5', date: '2026-11-22',
+      en: ['The app on your Home Screen updates itself when a new version comes out.'],
+      vi: ['Ứng dụng trên Màn hình chính tự cập nhật khi có phiên bản mới.'] },
+    { v: '4', date: '2026-11-22',
+      en: ['Pull down to refresh.', 'The app version is shown at the bottom of the screen.'],
+      vi: ['Kéo xuống để làm mới.', 'Phiên bản ứng dụng hiện ở cuối màn hình.'] },
+    { v: '3', date: '2026-11-22',
+      en: ['Changes made on your other devices show up every 20 seconds.'],
+      vi: ['Thay đổi trên các thiết bị khác hiện lên mỗi 20 giây.'] },
+    { v: '2', date: '2026-11-22',
+      en: ['Your checklist syncs between your devices.'],
+      vi: ['Danh sách việc được đồng bộ giữa các thiết bị của bạn.'] },
+    { v: '1', date: '2026-11-22',
+      en: ['The first Daily Checklist: add tasks, tick them off, and see your progress. It starts with "Drink water".'],
+      vi: ['Bản đầu tiên của Daily Checklist: thêm việc, đánh dấu xong, và xem tiến độ. Bắt đầu với "Uống nước".'] },
+  ];
+  function showDevLog() {
+    const box = $('devlog-list'); box.textContent = '';
+    for (const e of DEVLOG) {
+      const card = document.createElement('div'); card.className = 'card guide'; card.style.marginBottom = '10px';
+      const h = document.createElement('h2'); h.style.margin = '0 0 6px';
+      h.textContent = t('versionN')(e.v);
+      const d = document.createElement('span'); d.className = 'muted'; d.style.cssText = 'font-size:14px;font-weight:400;margin-left:8px';
+      d.textContent = fmtDate(e.date, { month: 'short', day: 'numeric', year: 'numeric' });
+      h.appendChild(d);
+      const ul = document.createElement('ul');
+      for (const x of e[lang] || e.en) { const li = document.createElement('li'); li.textContent = x; ul.appendChild(li); }
+      card.append(h, ul); box.appendChild(card);
+    }
+    show('devlog'); scrollTo(0, 0);
+  }
 
   const $ = id => document.getElementById(id);
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -686,7 +820,7 @@
   let lang = me?.settings?.lang || (navigator.language.startsWith('vi') ? 'vi' : 'en');
   const t = k => T[lang][k];
 
-  const SCREENS = ['pick', 'pin', 'today', 'settings', 'archive', 'archive-day', 'usage', 'help', 'guide', 'clock'];
+  const SCREENS = ['pick', 'pin', 'today', 'settings', 'archive', 'archive-day', 'usage', 'help', 'guide', 'clock', 'devlog'];
   const fmtBytes = n => n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB` : `${(n / 1048576).toFixed(2).replace(/\.?0+$/, '')} MB`;
   const pct = (n, limit) => { const p = n / limit * 100; return p === 0 ? '0' : p < 0.1 ? '<0.1' : p < 10 ? p.toFixed(1) : Math.round(p); };
   function show(id) { for (const s of SCREENS) $(s).hidden = s !== id; closeBar(); }
@@ -1137,6 +1271,7 @@
   $('backdrop').onclick = closeBar;
   $('go-today').onclick = () => { renderToday(); show('today'); };
   $('go-clock').onclick = showClock;
+  $('go-devlog').onclick = showDevLog;
   $('go-settings').onclick = () => { renderSettings(); show('settings'); };
   $('go-archive').onclick = showArchive;
   $('go-usage').onclick = showUsage;
