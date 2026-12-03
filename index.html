@@ -116,18 +116,44 @@
   .msg-card .pic { display:block; max-width:100%; max-height:240px; border-radius:10px; margin-top:8px; cursor:zoom-in; }
   #pic-view { position:fixed; inset:0; z-index:30; background:rgba(0,0,0,.9); display:flex; align-items:center; justify-content:center; padding:12px; }
   #pic-view img { max-width:100%; max-height:100%; border-radius:8px; }
-  /* Clock */
-  .clock-box h2 { margin:0 0 12px; }
-  .grow { flex:1; }
-  button.ghost { padding:12px 16px; border:1px solid var(--muted); border-radius:10px; background:var(--card); color:var(--text); font-size:16px; cursor:pointer; }
-  .sw { font-size:44px; font-weight:500; text-align:center; font-variant-numeric:tabular-nums; margin:4px 0 14px; letter-spacing:1px; }
-  .timer-set { display:flex; gap:10px; align-items:flex-end; }
-  .timer-set label { display:flex; flex-direction:column; align-items:stretch !important; gap:4px; margin:0 !important; flex:1; font-size:14px; color:var(--muted); }
-  .timer-set select { width:100%; }
-  #timer-list { margin:12px 0 0; }
-  #timer-list li { background:var(--bg); gap:10px; }
-  #timer-list .left { font-size:26px; font-weight:500; font-variant-numeric:tabular-nums; }
-  #timer-list .muted { display:block; font-size:14px; }
+  /* Clock: three big boxes; Live Timer: Digital | Analog side by side */
+  .clock-tile { display:flex; align-items:center; gap:16px; width:100%; text-align:left; padding:24px 18px; border:0; border-radius:16px; background:var(--card); color:var(--text); cursor:pointer; margin-bottom:12px; font-size:16px; }
+  .clock-tile .big { font-size:36px; line-height:1; }
+  .clock-tile b { display:block; font-size:20px; font-weight:600; margin-bottom:2px; }
+  .clock-tile .muted { font-size:14px; }
+  .style-pick { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .style-pick button { aspect-ratio:3/4; border:0; border-radius:18px; background:#000; color:#fff; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; font-size:18px; padding:12px; }
+  .mini-dig { font-size:44px; font-weight:500; line-height:.95; text-align:center; font-variant-numeric:tabular-nums; }
+  .mini-dig span:first-child { color:#5fc595; }
+  /* Full-screen Stopwatch and Timers: black like the clock */
+  .lx { width:100%; height:100%; box-sizing:border-box; padding:60px 28px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:28px; }
+  .lbtn { min-width:118px; padding:14px 26px; border-radius:30px; border:0; font-size:18px; cursor:pointer; }
+  .lbtn.go { background:#5fc595; color:#04231a; }
+  .lbtn.stop { background:#ff9f0a; color:#2b1a00; }
+  .lbtn.grey { background:#2c2c2e; color:#fff; }
+  #sw-time { font-weight:500; font-variant-numeric:tabular-nums; letter-spacing:1px; }
+  #live-tm { display:grid; grid-template-columns:1fr; align-content:start; gap:20px; overflow-y:auto; }
+  #live-inner:not(.portrait) #live-tm { grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); align-content:center; }
+  .lt-title { font-size:26px; font-weight:600; }
+  .lt-note { color:#8e8e93; font-size:14px; margin:4px 0 14px; }
+  .lt-set { display:flex; gap:10px; align-items:flex-end; margin-bottom:14px; }
+  .lt-set label { flex:1; display:flex; flex-direction:column; gap:4px; color:#8e8e93; font-size:14px; }
+  #live select { background:#1c1c1e; color:#fff; border:1px solid #3a3a3c; border-radius:10px; padding:10px; font-size:18px; }
+  #timer-msg { min-height:1.3em; color:#ff9f0a; margin:10px 0 0; }
+  #timer-list { margin:0; }
+  #timer-list li { background:#1c1c1e; color:#fff; gap:10px; }
+  #timer-list .left { font-size:34px; font-weight:500; font-variant-numeric:tabular-nums; }
+  #timer-list .muted { display:block; font-size:14px; color:#8e8e93; }
+  #timer-list button { color:#8e8e93; }
+  .lt-empty { color:#636366; text-align:center; }
+  /* Welcome (once per person): turn on notifications */
+  #welcome { position:fixed; inset:0; z-index:35; background:var(--bg); overflow-y:auto; }
+  #welcome .box { max-width:440px; margin:0 auto; padding:max(40px, env(safe-area-inset-top)) 20px 40px; }
+  #welcome h1 { font-size:28px; margin:0 0 8px; }
+  #welcome ol { padding-left:0; list-style:none; margin:20px 0; }
+  #welcome li { display:block; background:var(--card); border-radius:14px; padding:16px; margin-bottom:10px; line-height:1.45; }
+  .welcome-ok { display:flex; align-items:center; gap:14px; background:var(--card); border:2px solid var(--accent); border-radius:14px; padding:16px; font-size:18px; font-weight:600; cursor:pointer; }
+  .welcome-ok input { width:28px; height:28px; accent-color:var(--accent); }
   /* Live Timer: full screen, black; × top-left and the turn symbol bottom-right, both faded */
   #live { position:fixed; inset:0; z-index:40; background:#000; color:#fff; overflow:hidden; }
   #live-inner { position:absolute; top:0; left:0; display:flex; align-items:center; justify-content:center; transform-origin:0 0; }
@@ -179,7 +205,17 @@
   </div>
 </div>
 
-<!-- Clock → Live Timer, full screen -->
+<!-- Welcome: shown once to each person -->
+<div id="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title" hidden>
+  <div class="box">
+    <h1 id="welcome-title" data-t="welcomeTitle"></h1>
+    <p class="muted" data-t="welcomeIntro" style="margin:0"></p>
+    <ol id="welcome-steps"></ol>
+    <label class="welcome-ok"><input type="checkbox" id="welcome-ok"><span data-t="welcomeOk"></span></label>
+  </div>
+</div>
+
+<!-- Clock → Live Timer, Stopwatch, Timers: full screen -->
 <div id="live" hidden>
   <div id="live-inner">
     <div class="ld" id="live-dig">
@@ -196,6 +232,26 @@
       <line id="la-s" y1="16" y2="-88" stroke="#ff9f0a" stroke-width="1.5" stroke-linecap="round"/>
       <circle r="4" fill="#ff9f0a"/>
     </svg>
+    <div class="lx" id="live-sw" hidden>
+      <div id="sw-time">00:00.00</div>
+      <div class="row" style="gap:14px">
+        <button class="lbtn go" id="sw-start"></button>
+        <button class="lbtn grey" id="sw-reset" data-t="reset"></button>
+      </div>
+    </div>
+    <div class="lx" id="live-tm" hidden>
+      <div>
+        <div class="lt-title" data-t="timers"></div>
+        <div class="lt-note" data-t="timerLimit"></div>
+        <div class="lt-set">
+          <label><span data-t="hoursLabel"></span><select id="timer-h"></select></label>
+          <label><span data-t="minutesLabel"></span><select id="timer-m"></select></label>
+        </div>
+        <button class="lbtn go" id="timer-start" data-t="start" style="width:100%"></button>
+        <p id="timer-msg" role="status"></p>
+      </div>
+      <ul id="timer-list"></ul>
+    </div>
     <button id="live-close">×</button>
     <button id="live-turn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.09 4.01l.496 -.495a2 2 0 0 1 2.828 0l7.071 7.07a2 2 0 0 1 0 2.83l-7.07 7.07a2 2 0 0 1 -2.83 0l-7.07 -7.07a2 2 0 0 1 0 -2.83l3.535 -3.535h-3.988"/><path d="M7.05 11.038v-3.988"/></svg></button>
   </div>
@@ -391,35 +447,22 @@
     <div id="help-list"></div>
   </section>
 
-  <!-- 10. Clock: Live Timer, Stopwatch, Timers -->
+  <!-- 10. Clock: three choices -->
   <section id="clock" hidden>
     <button class="link back-today" data-t="backToday"></button>
     <h1 data-t="clock" style="margin:16px 0"></h1>
-    <div class="card clock-box">
-      <h2 data-t="liveTimer"></h2>
-      <div class="row" style="gap:10px">
-        <button class="main grow" id="live-digital" data-t="digital"></button>
-        <button class="main grow" id="live-analog" data-t="analog"></button>
-      </div>
-    </div>
-    <div class="card clock-box">
-      <h2 data-t="stopwatch"></h2>
-      <div class="sw" id="sw-time">00:00.00</div>
-      <div class="row" style="gap:10px">
-        <button class="main grow" id="sw-start"></button>
-        <button class="ghost grow" id="sw-reset" data-t="reset"></button>
-      </div>
-    </div>
-    <div class="card clock-box">
-      <h2 data-t="timers"></h2>
-      <p class="muted" style="margin:0 0 12px;font-size:14px" data-t="timerLimit"></p>
-      <div class="timer-set">
-        <label><span data-t="hoursLabel"></span><select id="timer-h"></select></label>
-        <label><span data-t="minutesLabel"></span><select id="timer-m"></select></label>
-        <button class="main" id="timer-start" data-t="start"></button>
-      </div>
-      <p class="msg" id="timer-msg" role="status" style="margin:8px 0 0"></p>
-      <ul id="timer-list"></ul>
+    <button class="clock-tile" id="tile-live"><span class="big" aria-hidden="true">🕰️</span><span><b data-t="liveTimer"></b><span class="muted" data-t="liveTimerSub"></span></span></button>
+    <button class="clock-tile" id="tile-sw"><span class="big" aria-hidden="true">⏱️</span><span><b data-t="stopwatch"></b><span class="muted" data-t="stopwatchSub"></span></span></button>
+    <button class="clock-tile" id="tile-tm"><span class="big" aria-hidden="true">⏳</span><span><b data-t="timers"></b><span class="muted" data-t="timersSub"></span></span></button>
+  </section>
+
+  <!-- 10b. Live Timer: Digital | Analog -->
+  <section id="clock-live" hidden>
+    <button class="link" id="back-clock" data-t="backClock"></button>
+    <h1 data-t="liveTimer" style="margin:16px 0"></h1>
+    <div class="style-pick">
+      <button id="live-digital"><div class="mini-dig"><span>10</span><br><span>09</span></div><span data-t="digital"></span></button>
+      <button id="live-analog"><svg viewBox="-110 -110 220 220" width="96" height="96" aria-hidden="true"><circle r="100" fill="#111" stroke="#3a3a3c" stroke-width="4"/><line y2="-50" stroke="#fff" stroke-width="9" stroke-linecap="round" transform="rotate(305)"/><line y2="-78" stroke="#fff" stroke-width="6" stroke-linecap="round" transform="rotate(54)"/><line y1="16" y2="-86" stroke="#ff9f0a" stroke-width="3" stroke-linecap="round" transform="rotate(180)"/><circle r="6" fill="#ff9f0a"/></svg><span data-t="analog"></span></button>
     </div>
   </section>
 
@@ -444,8 +487,8 @@
   </footer>
 </main>
 <script>
-  const VERSION = 20; // whole number, bump on every release so installed copies update themselves (older copies only read whole numbers)
-  const VERSION_NAME = '13.7'; // what the footer shows
+  const VERSION = 21; // whole number, bump on every release so installed copies update themselves (older copies only read whole numbers)
+  const VERSION_NAME = '13.8'; // what the footer shows
   const API = location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://daily-checklist.danganhle99.workers.dev';
 
   // Home Screen apps can keep an old copy of this page for a long time. Ask GitHub for the latest
@@ -501,6 +544,9 @@
       checklist: 'Checklist', guideTitle: '📖 How this app works', backHelp: '← Help',
       addPicture: '📎 Add a picture', pictureProblem: "That picture couldn't be added. Try another one.",
       devlog: "Developer's Log", devlogIntro: 'Every version of the app and what changed, newest first.', versionN: v => `Version ${v}`,
+      liveTimerSub: 'A big clock: Digital or Analog', stopwatchSub: 'Start, stop and reset', timersSub: 'Up to 6 hours, with a notification',
+      backClock: '← Clock', noTimers: 'No timers running.',
+      welcomeTitle: 'Welcome to Daily Checklist 👋', welcomeIntro: 'Before you start:', welcomeOk: 'I understood',
       clock: 'Clock', liveTimer: 'Live Timer', digital: 'Digital', analog: 'Analog', stopwatch: 'Stopwatch',
       start: 'Start', stop: 'Stop', reset: 'Reset', timers: 'Timers', hoursLabel: 'Hours', minutesLabel: 'Minutes',
       timerLimit: 'Up to 6 hours. You get a notification when it reaches 0.', timerZero: 'Choose how long.',
@@ -549,6 +595,9 @@
       checklist: 'Danh sách việc', guideTitle: '📖 Cách dùng ứng dụng', backHelp: '← Trợ giúp',
       addPicture: '📎 Thêm ảnh', pictureProblem: 'Không thêm được ảnh này. Thử ảnh khác nhé.',
       devlog: 'Nhật ký phát triển', devlogIntro: 'Mọi phiên bản của ứng dụng và những gì đã thay đổi, mới nhất ở trên.', versionN: v => `Phiên bản ${v}`,
+      liveTimerSub: 'Đồng hồ lớn: Số hoặc Kim', stopwatchSub: 'Bắt đầu, dừng và đặt lại', timersSub: 'Tối đa 6 giờ, có thông báo',
+      backClock: '← Đồng hồ', noTimers: 'Chưa có hẹn giờ nào.',
+      welcomeTitle: 'Chào mừng đến với Daily Checklist 👋', welcomeIntro: 'Trước khi bắt đầu:', welcomeOk: 'Tôi đã hiểu',
       clock: 'Đồng hồ', liveTimer: 'Đồng hồ trực tiếp', digital: 'Số', analog: 'Kim', stopwatch: 'Bấm giờ',
       start: 'Bắt đầu', stop: 'Dừng', reset: 'Đặt lại', timers: 'Hẹn giờ', hoursLabel: 'Giờ', minutesLabel: 'Phút',
       timerLimit: 'Tối đa 6 giờ. Bạn sẽ nhận thông báo khi về 0.', timerZero: 'Hãy chọn thời gian.',
@@ -590,9 +639,15 @@
       </ul>
       <h2>⏰ Clock</h2>
       <ul>
-        <li><b>Live Timer</b>: a big clock for your bedside or desk. Choose <b>Digital</b> or <b>Analog</b>. It turns with your phone, vertical or horizontal, or tap the turn symbol in the bottom-right corner to switch. Tap <b>×</b> to close.</li>
+        <li><b>Live Timer</b>: a big clock for your bedside or desk. Choose <b>Digital</b> or <b>Analog</b>.</li>
         <li><b>Stopwatch</b>: tap <b>Start</b>, <b>Stop</b> and <b>Reset</b>.</li>
         <li><b>Timers</b>: set a timer for up to <b>6 hours</b>. When it reaches 0, your phone gets a notification, even if the app is closed.</li>
+        <li>Each one fills the whole screen. It turns with your phone, vertical or horizontal, or tap the turn symbol in the bottom-right corner to switch. Tap <b>×</b> to close.</li>
+      </ul>
+      <h2>📜 Developer's Log</h2>
+      <ul>
+        <li>Open <b>☰</b> → <b>Developer's Log</b> to see every version of the app, from the very first one, and what changed in each.</li>
+        <li>It's a good way to understand the app even more, and to see what's new after an update.</li>
       </ul>
       <h2>🔔 Reminders</h2>
       <ul>
@@ -648,9 +703,15 @@
       </ul>
       <h2>⏰ Đồng hồ</h2>
       <ul>
-        <li><b>Đồng hồ trực tiếp</b>: đồng hồ lớn để đặt đầu giường hoặc trên bàn. Chọn <b>Số</b> hoặc <b>Kim</b>. Đồng hồ xoay theo điện thoại, dọc hoặc ngang, hoặc bấm biểu tượng xoay ở góc dưới bên phải để đổi. Bấm <b>×</b> để đóng.</li>
+        <li><b>Đồng hồ trực tiếp</b>: đồng hồ lớn để đặt đầu giường hoặc trên bàn. Chọn <b>Số</b> hoặc <b>Kim</b>.</li>
         <li><b>Bấm giờ</b>: bấm <b>Bắt đầu</b>, <b>Dừng</b> và <b>Đặt lại</b>.</li>
         <li><b>Hẹn giờ</b>: hẹn giờ tối đa <b>6 giờ</b>. Khi về 0, điện thoại sẽ nhận thông báo, kể cả khi ứng dụng đang đóng.</li>
+        <li>Mỗi mục hiện toàn màn hình, xoay theo điện thoại, dọc hoặc ngang, hoặc bấm biểu tượng xoay ở góc dưới bên phải để đổi. Bấm <b>×</b> để đóng.</li>
+      </ul>
+      <h2>📜 Nhật ký phát triển</h2>
+      <ul>
+        <li>Mở <b>☰</b> → <b>Nhật ký phát triển</b> để xem mọi phiên bản của ứng dụng, từ bản đầu tiên, và những gì thay đổi ở mỗi bản.</li>
+        <li>Đây là cách hay để hiểu ứng dụng hơn nữa, và xem có gì mới sau mỗi lần cập nhật.</li>
       </ul>
       <h2>🔔 Nhắc nhở</h2>
       <ul>
@@ -680,6 +741,17 @@
 
   // Developer's Log (menu → 📜): every version, newest first, in plain words. Add an entry with every release.
   const DEVLOG = [
+    { v: '13.8', date: '2026-12-04',
+      en: ['New welcome screen: the first time each person opens the app, it shows how to turn on notifications. Tick "I understood" to continue.',
+           'The Clock now starts with three big boxes: Live Timer, Stopwatch and Timers.',
+           'Live Timer asks Digital or Analog (two boxes side by side) before showing the clock.',
+           'Stopwatch and Timers now fill the whole screen too, in black, and can turn vertical or horizontal.',
+           '"How this app works" now also explains the Developer\'s Log.'],
+      vi: ['Màn hình chào mừng mới: lần đầu mỗi người mở ứng dụng, sẽ thấy cách bật thông báo. Đánh dấu "Tôi đã hiểu" để tiếp tục.',
+           'Đồng hồ giờ bắt đầu với ba ô lớn: Đồng hồ trực tiếp, Bấm giờ và Hẹn giờ.',
+           'Đồng hồ trực tiếp hỏi chọn Số hoặc Kim (hai ô cạnh nhau) trước khi hiện đồng hồ.',
+           'Bấm giờ và Hẹn giờ giờ cũng hiện toàn màn hình, nền đen, và xoay được dọc hoặc ngang.',
+           '"Cách dùng ứng dụng" giờ có thêm phần Nhật ký phát triển.'] },
     { v: '13.7', date: '2026-12-04',
       en: ["Added the Developer's Log (this page): every version of the app and what changed."],
       vi: ['Thêm Nhật ký phát triển (trang này): mọi phiên bản của ứng dụng và những gì đã thay đổi.'] },
@@ -820,7 +892,7 @@
   let lang = me?.settings?.lang || (navigator.language.startsWith('vi') ? 'vi' : 'en');
   const t = k => T[lang][k];
 
-  const SCREENS = ['pick', 'pin', 'today', 'settings', 'archive', 'archive-day', 'usage', 'help', 'guide', 'clock', 'devlog'];
+  const SCREENS = ['pick', 'pin', 'today', 'settings', 'archive', 'archive-day', 'usage', 'help', 'guide', 'clock', 'clock-live', 'devlog'];
   const fmtBytes = n => n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB` : `${(n / 1048576).toFixed(2).replace(/\.?0+$/, '')} MB`;
   const pct = (n, limit) => { const p = n / limit * 100; return p === 0 ? '0' : p < 0.1 ? '<0.1' : p < 10 ? p.toFixed(1) : Math.round(p); };
   function show(id) { for (const s of SCREENS) $(s).hidden = s !== id; closeBar(); }
@@ -907,6 +979,7 @@
   };
 
   function signOut() {
+    $('welcome').hidden = true;
     token = me = days = popupShown = null; plans = []; sentList = [];
     ['session', 'me', 'days', 'dirty', 'popupShown', 'list', 'plans', 'sentToday'].forEach(k => localStorage.removeItem(k));
     showPick();
@@ -1197,7 +1270,7 @@
   // "Moved to today" pop-up: the first time the app is opened each day.
   function maybePopup() {
     const d = today(), day = days?.[d];
-    if (!day?.carried?.length || popupShown === d || current() !== 'today' || !$('modal').hidden) return;
+    if (!day?.carried?.length || popupShown === d || current() !== 'today' || !$('modal').hidden || !$('welcome').hidden) return;
     $('modal-title').textContent = t('movedTitle')(day.from, addDays(d, -1));
     $('modal-text').textContent = t('movedText');
     $('modal-list').textContent = '';
@@ -1223,6 +1296,7 @@
       days = r.recent;
       serverEmpty = !Object.keys(days).length;
       popupShown = r.popupShown;
+      if (!r.welcomed && $('welcome').hidden) showWelcome();
       savePlans(r.plans || []);
       saveSent(r.sentToday || []);
       applyTextSize(me.settings.textSize || 'standard');
@@ -1280,31 +1354,24 @@
   $('back-help').onclick = showHelp;
 
   // ---------- 10. Clock ----------
+  // Clock: three boxes. Live Timer → Digital | Analog → full screen. Stopwatch and Timers open full screen straight away.
+  // Every full-screen view: black, faded × top-left, turn symbol bottom-right; it also follows how the phone is held.
   const p2 = n => String(n).padStart(2, '0');
   const fmtDur = mins => { const h = Math.floor(mins / 60), m = mins % 60; return [h && `${h} ${t('hShort')}`, m && `${m} ${t('mShort')}`].filter(Boolean).join(' '); };
   const fmtLeft = ms => { const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600); return (h ? h + ':' + p2(Math.floor(s / 60) % 60) : p2(Math.floor(s / 60))) + ':' + p2(s % 60); };
   for (let h = 0; h <= 6; h++) $('timer-h').add(new Option(h, h));
   for (let m = 0; m < 60; m++) $('timer-m').add(new Option(p2(m), m));
   $('timer-m').value = 10;
-  let timers = load('timers', []), clockLoop = null;
+  let timers = load('timers', []);
+  const saveTimers = list => { timers = list; localStorage.setItem('timers', JSON.stringify(timers)); };
 
-  async function showClock() {
-    show('clock'); renderStopwatch(); renderTimers();
-    clearInterval(clockLoop); clockLoop = setInterval(tickClock, 50);
-    try { timers = await api('/timers'); localStorage.setItem('timers', JSON.stringify(timers)); renderTimers(); } catch {}
-  }
-  function tickClock() {
-    if (current() !== 'clock') { clearInterval(clockLoop); clockLoop = null; return; }
-    renderStopwatchTime();
-    const now = Date.now();
-    const done = timers.filter(x => x.ends <= now);
-    if (done.length) { // reached 0 while you're watching (the notification comes from the server too)
-      timers = timers.filter(x => x.ends > now); localStorage.setItem('timers', JSON.stringify(timers));
-      $('timer-msg').textContent = t('timerDone'); if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
-      renderTimers();
-    }
-    document.querySelectorAll('#timer-list [data-ends]').forEach(el => el.textContent = fmtLeft(+el.dataset.ends - now));
-  }
+  function showClock() { show('clock'); scrollTo(0, 0); }
+  $('tile-live').onclick = () => { show('clock-live'); scrollTo(0, 0); };
+  $('back-clock').onclick = showClock;
+  $('tile-sw').onclick = () => openFull('stopwatch');
+  $('tile-tm').onclick = () => openFull('timers');
+  $('live-digital').onclick = () => openFull('digital');
+  $('live-analog').onclick = () => openFull('analog');
 
   // Stopwatch: kept as "started at" + "time so far", so it keeps counting while the app is closed.
   let sw = load('stopwatch', { start: null, acc: 0 });
@@ -1313,7 +1380,11 @@
     const ms = swElapsed(), cs = Math.floor(ms / 10) % 100, s = Math.floor(ms / 1000), h = Math.floor(s / 3600);
     $('sw-time').textContent = (h ? h + ':' : '') + p2(Math.floor(s / 60) % 60) + ':' + p2(s % 60) + '.' + p2(cs);
   }
-  function renderStopwatch() { $('sw-start').textContent = t(sw.start ? 'stop' : 'start'); renderStopwatchTime(); }
+  function renderStopwatch() {
+    $('sw-start').textContent = t(sw.start ? 'stop' : 'start');
+    $('sw-start').className = 'lbtn ' + (sw.start ? 'stop' : 'go');
+    renderStopwatchTime(); layoutLive();
+  }
   function saveSw() { localStorage.setItem('stopwatch', JSON.stringify(sw)); renderStopwatch(); }
   $('sw-start').onclick = () => { if (sw.start) { sw.acc += Date.now() - sw.start; sw.start = null; } else sw.start = Date.now(); saveSw(); };
   $('sw-reset').onclick = () => { sw = { start: null, acc: 0 }; saveSw(); };
@@ -1321,6 +1392,7 @@
   // Timers: kept on the server, which sends "Timer finished" even when the app is closed.
   function renderTimers() {
     const ul = $('timer-list'); ul.textContent = '';
+    if (!timers.length) { const li = document.createElement('li'); li.className = 'lt-empty'; li.style.background = 'none'; li.textContent = t('noTimers'); ul.appendChild(li); return; }
     for (const x of timers) {
       const li = document.createElement('li');
       li.innerHTML = '<div style="flex:1;min-width:0"><span class="left"></span><span class="muted"></span></div><button aria-label="Delete">×</button>';
@@ -1328,7 +1400,7 @@
       const end = new Date(x.ends);
       li.querySelector('.muted').textContent = t('timerEnds')(fmtDur(x.minutes), p2(end.getHours()) + ':' + p2(end.getMinutes()));
       armedButton(li.querySelector('button'), t('del'), async () => {
-        try { timers = await api('/timers', 'DELETE', { id: x.id }); localStorage.setItem('timers', JSON.stringify(timers)); } catch { $('timer-msg').textContent = t('syncProblem'); }
+        try { saveTimers(await api('/timers', 'DELETE', { id: x.id })); } catch { $('timer-msg').textContent = t('syncProblem'); }
         renderTimers();
       });
       ul.appendChild(li);
@@ -1339,14 +1411,14 @@
     if (!minutes) return $('timer-msg').textContent = t('timerZero');
     if (minutes > 360) return $('timer-msg').textContent = t('timerTooLong');
     try {
-      timers = await api('/timers', 'POST', { minutes }); localStorage.setItem('timers', JSON.stringify(timers));
-      $('timer-msg').textContent = ''; renderTimers();
-      if (canPush() && Notification.permission !== 'granted') $('timer-msg').textContent = t('timerNeedsNotif');
+      saveTimers(await api('/timers', 'POST', { minutes }));
+      $('timer-msg').textContent = canPush() && Notification.permission !== 'granted' ? t('timerNeedsNotif') : '';
+      renderTimers();
     } catch (err) { $('timer-msg').textContent = err.message === 'too-many-timers' ? t('tooManyTimers') : navigator.onLine ? t('syncProblem') : t('offline'); }
   };
 
-  // Live Timer: full screen. It follows how the phone is held; the turn symbol (bottom-right) turns it 90° by hand.
-  let liveStyle = 'digital', liveFlip = false, liveRaf = null, wakeLock = null, lastPortrait = null;
+  // Full screen: 'digital' | 'analog' | 'stopwatch' | 'timers'.
+  let liveMode = 'digital', liveFlip = false, liveRaf = null, wakeLock = null, lastPortrait = null;
   (() => { // analog ticks
     let ticks = '';
     for (let i = 0; i < 60; i++) {
@@ -1355,17 +1427,25 @@
     }
     $('la-ticks').innerHTML = ticks;
   })();
-  function openLive(style) {
-    liveStyle = style; liveFlip = false; lastPortrait = null;
-    $('live-dig').toggleAttribute('hidden', style !== 'digital'); $('live-ana').toggleAttribute('hidden', style !== 'analog'); // (the analog face is an SVG: .hidden doesn't work on it)
-    $('live').hidden = false; layoutLive(); keepAwake();
+  function openFull(mode) {
+    liveMode = mode; liveFlip = false; lastPortrait = null;
+    // toggleAttribute, not .hidden: the analog face is an SVG, where .hidden does nothing
+    $('live-dig').toggleAttribute('hidden', mode !== 'digital'); $('live-ana').toggleAttribute('hidden', mode !== 'analog');
+    $('live-sw').toggleAttribute('hidden', mode !== 'stopwatch'); $('live-tm').toggleAttribute('hidden', mode !== 'timers');
+    $('live').hidden = false;
+    if (mode === 'stopwatch') renderStopwatch();
+    if (mode === 'timers') {
+      $('timer-msg').textContent = ''; renderTimers();
+      api('/timers').then(list => { saveTimers(list); renderTimers(); }).catch(() => {});
+    }
+    layoutLive(); keepAwake();
     cancelAnimationFrame(liveRaf); liveRaf = requestAnimationFrame(tickLive);
   }
   function closeLive() {
     $('live').hidden = true; cancelAnimationFrame(liveRaf);
     try { wakeLock?.release(); } catch {} wakeLock = null;
   }
-  async function keepAwake() { // keep the screen on while the clock shows (where the phone allows it)
+  async function keepAwake() { // keep the screen on while it shows (where the phone allows it)
     try { if (!$('live').hidden && 'wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch {}
   }
   function layoutLive() {
@@ -1383,29 +1463,60 @@
     $('ld-s').style.fontSize = Math.round(big * (portrait ? 0.32 : 0.26)) + 'px';
     const f = Math.min(w, h) * 0.86;
     $('live-ana').setAttribute('width', f); $('live-ana').setAttribute('height', f);
+    const chars = $('sw-time').textContent.length; // "00:00.00" = 8 characters, wider once it passes an hour
+    $('sw-time').style.fontSize = Math.round(Math.min((w - 56) / (chars * 0.62), portrait ? w * 0.2 : h * 0.4)) + 'px';
   }
   function tickLive() {
     if ($('live').hidden) return;
     const d = new Date(), sec = d.getSeconds(), sf = sec + d.getMilliseconds() / 1000, m = d.getMinutes(), h = d.getHours();
     const loc = lang === 'vi' ? 'vi-VN' : 'en-US';
-    if (liveStyle === 'digital') {
+    if (liveMode === 'digital') {
       $('ld-h').textContent = p2(h); $('ld-m').textContent = p2(m); $('ld-s').textContent = p2(sec);
       $('ld-sep').style.opacity = sec % 2 ? .35 : 1;
       $('ld-date').textContent = d.toLocaleDateString(loc, { weekday: 'long', month: 'long', day: 'numeric' });
-    } else {
+    } else if (liveMode === 'analog') {
       $('la-s').setAttribute('transform', `rotate(${(sf * 6).toFixed(2)})`);
       $('la-m').setAttribute('transform', `rotate(${((m + sf / 60) * 6).toFixed(2)})`);
       $('la-h').setAttribute('transform', `rotate(${(((h % 12) + m / 60) * 30).toFixed(2)})`);
       $('la-day').textContent = d.toLocaleDateString(loc, { weekday: 'short', day: 'numeric' }).toUpperCase();
+    } else if (liveMode === 'stopwatch') {
+      const before = $('sw-time').textContent.length;
+      renderStopwatchTime();
+      if ($('sw-time').textContent.length !== before) layoutLive();
+    } else {
+      const now = Date.now(), done = timers.filter(x => x.ends <= now);
+      if (done.length) { // reached 0 while you're watching (the notification comes from the server too)
+        saveTimers(timers.filter(x => x.ends > now));
+        $('timer-msg').textContent = t('timerDone'); if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+        renderTimers();
+      }
+      document.querySelectorAll('#timer-list [data-ends]').forEach(el => el.textContent = fmtLeft(+el.dataset.ends - now));
     }
     liveRaf = requestAnimationFrame(tickLive);
   }
-  $('live-digital').onclick = () => openLive('digital');
-  $('live-analog').onclick = () => openLive('analog');
   $('live-close').onclick = closeLive;
   $('live-turn').onclick = () => { liveFlip = !liveFlip; layoutLive(); };
   addEventListener('resize', layoutLive);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
+
+  // ---------- Welcome (once per person): turn on notifications ----------
+  function showWelcome() {
+    $('welcome-steps').innerHTML = WELCOME[lang] || WELCOME.en; // fixed text written here, never user input
+    $('welcome-ok').checked = false; $('welcome').hidden = false;
+  }
+  $('welcome-ok').onchange = () => {
+    if (!$('welcome-ok').checked) return;
+    api('/welcomed', 'PUT').catch(() => {});
+    setTimeout(() => { $('welcome').hidden = true; maybePopup(); }, 300);
+  };
+  const WELCOME = {
+    en: `<li>🔔 <b>Turn on notifications</b> so your reminders reach your phone: tap <b>☰</b> (top left) → <b>Settings</b> → <b>Turn on notifications</b>.</li>
+      <li>📱 On iPhone, notifications only work when the app is opened from its <b>Home Screen icon</b> (in Safari: Share → Add to Home Screen).</li>
+      <li>📖 To see how everything works, open <b>☰</b> → <b>Help</b> → <b>How this app works</b>.</li>`,
+    vi: `<li>🔔 <b>Bật thông báo</b> để nhận nhắc nhở trên điện thoại: bấm <b>☰</b> (góc trên bên trái) → <b>Cài đặt</b> → <b>Bật thông báo</b>.</li>
+      <li>📱 Trên iPhone, thông báo chỉ hoạt động khi mở ứng dụng từ <b>biểu tượng trên Màn hình chính</b> (trong Safari: Chia sẻ → Thêm vào MH chính).</li>
+      <li>📖 Để biết cách dùng, mở <b>☰</b> → <b>Trợ giúp</b> → <b>Cách dùng ứng dụng</b>.</li>`,
+  };
 
   // ---------- 7. Usage ----------
   async function showUsage() {
@@ -1662,7 +1773,7 @@
   const ptr = $('ptr'), spin = ptr.firstElementChild;
   let touch = null;
   addEventListener('touchstart', e => {
-    if (e.target.closest?.('.handle, #assign') || !$('assign').hidden || !$('live').hidden) { touch = null; return; }
+    if (e.target.closest?.('.handle, #assign') || !$('assign').hidden || !$('live').hidden || !$('welcome').hidden) { touch = null; return; }
     const p = e.touches[0];
     touch = { x: p.clientX, y: p.clientY, dx: 0, dy: 0, mode: null, top: scrollY <= 0 };
     ptr.style.transition = 'none';

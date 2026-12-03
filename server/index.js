@@ -44,7 +44,7 @@ export const defaultSettings = lang => ({
 // A new person has no days yet; the app adds their first "Drink water" task on first open.
 export const starterData = () => ({});
 
-// people.data = { popupShown?: date }; each day is its own row in the days table:
+// people.data = { popupShown?: date, welcomed?: true }; each day is its own row in the days table:
 // Day = { tasks: [{ text, done, repeat, time?, plan?, by? }], notes: [text], carried?: [text], from?: date, legacy?: true }
 // The app creates each new day the same way (keep in sync with newDay() in index.html).
 // "For later" / "For someone else" tasks (they have a plan id) belong only to their own day: never carried over.
@@ -126,7 +126,7 @@ async function route(req, env) {
   const data = JSON.parse(me.data); // { popupShown }
   if (m === 'GET' && p === '/me') {
     return { id: me.id, name: me.name, isAdmin: !!me.is_admin, settings: JSON.parse(me.settings),
-      recent: await recentDays(db, me.id), popupShown: data.popupShown || null, plans: await waitingPlans(db, me.id),
+      recent: await recentDays(db, me.id), popupShown: data.popupShown || null, welcomed: !!data.welcomed, plans: await waitingPlans(db, me.id),
       sentToday: await sentToday(db, me) };
   }
 
@@ -169,6 +169,10 @@ async function route(req, env) {
     const old = await db.prepare('SELECT length(CAST(day AS BLOB)) AS n FROM days WHERE person_id = ? AND date = ?').bind(me.id, date).first();
     if (await usage(db, me.id) - (old?.n || 0) + bytes(json) > limitFor(me)) throw new HttpError(413, 'storage-full');
     await db.prepare('INSERT OR REPLACE INTO days (person_id, date, day) VALUES (?, ?, ?)').bind(me.id, date, json).run();
+    return { ok: true };
+  }
+  if (m === 'PUT' && p === '/welcomed') { // the one-time welcome screen ("turn on notifications") was read
+    await db.prepare('UPDATE people SET data = ? WHERE id = ?').bind(JSON.stringify({ ...data, welcomed: true }), me.id).run();
     return { ok: true };
   }
   if (m === 'PUT' && p === '/popup') {
