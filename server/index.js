@@ -4,8 +4,11 @@ import { sendPush } from './push.js';
 const ALLOWED_ORIGINS = ['https://ulquiorra420.github.io', 'http://localhost:8765'];
 const LOCK_AFTER = 5, LOCK_MS = 15 * 60 * 1000;
 const EVERY_OPTIONS = [15, 30, 45, 60, 90, 120];
+const MAX_TIMER_MINUTES = 6 * 60; // Clock → Timers: up to 6 hours
 const MAX_PLANS = 200; // "For later" tasks waiting for their day, per person
 const PLAN_REPEAT = 15;  // minutes between reminders for a "For later" task that isn't ticked off yet (until midnight of its day)
+const MAX_PICTURE = 1_500_000; // characters of the JPEG data URL (about 1.1 MB of picture)
+export const isPicture = x => typeof x === 'string' && x.length <= MAX_PICTURE && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(x);
 const isDate = x => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
 const isTime = x => typeof x === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(x);
 const toMinutes = hm => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
@@ -16,6 +19,7 @@ const TEXT = {
         morningTitle: '⏩ Moved to today', morningBody: (from, yesterday, list) => `Not finished ${from === yesterday ? 'yesterday' : 'on ' + from}: ${list}`,
         helpNewTitle: name => `📩 Help message from ${name}`, helpSolvedTitle: '✅ Your request was solved',
         helpSolvedBody: 'Please pull down to refresh the app so the changes take effect.',
+        timerTitle: '⏰ Timer finished', timerBody: m => `Your ${fmtDuration(m, 'en')} timer is done.`,
         planBody: (time, date) => date ? `Was planned for ${date}, ${time}` : `Planned for ${time}`,
         addedBy: name => `Added by ${name}`, stopHint: 'If you have finished this task, tick it in the app to stop receiving these notifications.',
         sentTitle: name => `📩 ${name} sent you a task`,
@@ -24,6 +28,7 @@ const TEXT = {
         morningTitle: '⏩ Đã chuyển sang hôm nay', morningBody: (from, yesterday, list) => `${from === yesterday ? 'Hôm qua' : 'Ngày ' + from} chưa xong: ${list}`,
         helpNewTitle: name => `📩 Tin nhắn trợ giúp từ ${name}`, helpSolvedTitle: '✅ Yêu cầu của bạn đã được giải quyết',
         helpSolvedBody: 'Hãy kéo xuống để làm mới ứng dụng và nhận thay đổi.',
+        timerTitle: '⏰ Hết giờ', timerBody: m => `Hẹn giờ ${fmtDuration(m, 'vi')} của bạn đã xong.`,
         planBody: (time, date) => date ? `Đã hẹn ngày ${date}, ${time}` : `Hẹn lúc ${time}`,
         addedBy: name => `Thêm bởi ${name}`, stopHint: 'Nếu bạn đã làm xong việc này, hãy đánh dấu ✓ trong ứng dụng để không nhận thông báo này nữa.',
         sentTitle: name => `📩 ${name} đã gửi cho bạn một việc`,
@@ -135,13 +140,13 @@ async function route(req, env) {
     if (!text || text.length > 200 || !isDate(date) || !isTime(time)) throw new HttpError(400, 'bad-plan');
     let target = me.id, them = null;
     if (body.for && body.for !== me.id) {
-      them = await db.prepare('SELECT id, settings FROM people WHERE id = ?').bind(String(body.for)).first();
+      them = await db.prepare('SELECT id, settings, is_admin FROM people WHERE id = ?').bind(String(body.for)).first();
       if (!them) throw new HttpError(404, 'no-person');
       target = them.id;
     }
     const { n } = await db.prepare('SELECT COUNT(*) AS n FROM plans WHERE person_id = ? AND added = 0').bind(target).first();
     if (n >= MAX_PLANS) throw new HttpError(400, 'too-many-plans');
-    if (await usage(db, target) + bytes(text) > USAGE_LIMIT) throw new HttpError(413, 'storage-full');
+    if (await usage(db, target) + bytes(text) > limitFor(them || me)) throw new HttpError(413, 'storage-full');
     const added = await db.prepare('INSERT INTO plans (person_id, by_id, text, date, time, created) VALUES (?, ?, ?, ?, ?, ?)').bind(target, me.id, text, date, time, Date.now()).run();
     if (them) await notify(env, them.id, sentTaskMessage(JSON.parse(them.settings), me.name, { id: added.meta.last_row_id, text, date, time }, new Date())); // tell them right away
     return waitingPlans(db, me.id);
@@ -155,14 +160,14 @@ async function route(req, env) {
     if (ids.length) await db.batch(ids.map(id => db.prepare('UPDATE plans SET added = 1 WHERE id = ? AND person_id = ?').bind(id, me.id)));
     return { ok: true };
   }
-  if (m === 'GET' && p === '/usage') return { used: await usage(db, me.id), limit: USAGE_LIMIT };
+  if (m === 'GET' && p === '/usage') return { used: await usage(db, me.id), limit: limitFor(me) };
   if (m === 'PUT' && p === '/day') { // only the newest day can change; older days are the read-only Archive
     const date = String(body.date);
     const { newest } = await db.prepare('SELECT MAX(date) AS newest FROM days WHERE person_id = ?').bind(me.id).first();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || (newest && date < newest)) throw new HttpError(400, 'day-is-archived');
     const json = JSON.stringify(cleanDay(body.day));
     const old = await db.prepare('SELECT length(CAST(day AS BLOB)) AS n FROM days WHERE person_id = ? AND date = ?').bind(me.id, date).first();
-    if (await usage(db, me.id) - (old?.n || 0) + bytes(json) > USAGE_LIMIT) throw new HttpError(413, 'storage-full');
+    if (await usage(db, me.id) - (old?.n || 0) + bytes(json) > limitFor(me)) throw new HttpError(413, 'storage-full');
     await db.prepare('INSERT OR REPLACE INTO days (person_id, date, day) VALUES (?, ?, ?)').bind(me.id, date, json).run();
     return { ok: true };
   }
@@ -183,24 +188,36 @@ async function route(req, env) {
   }
 
   // Help: anyone can send; only admins read everything and mark messages solved.
+  // A message can have one picture (e.g. a screenshot of the problem). The app shrinks it to a JPEG first;
+  // it's kept in its own table so the message list stays quick, and counts toward the person's 5 MB.
   if (m === 'POST' && p === '/help') {
-    const text = String(body.text || '').trim();
-    if (!text || text.length > 2000) throw new HttpError(400, 'bad-text');
-    if (await usage(db, me.id) + bytes(text) > USAGE_LIMIT) throw new HttpError(413, 'storage-full');
-    await db.prepare('INSERT INTO help (person_id, text, created) VALUES (?, ?, ?)').bind(me.id, text, Date.now()).run();
+    const text = String(body.text || '').trim(), image = body.image == null ? null : String(body.image);
+    if ((!text && !image) || text.length > 2000) throw new HttpError(400, 'bad-text');
+    if (image && !isPicture(image)) throw new HttpError(400, 'bad-image');
+    if (await usage(db, me.id) + bytes(text) > limitFor(me)) throw new HttpError(413, 'storage-full');
     const { results: admins } = await db.prepare('SELECT id, settings FROM people WHERE is_admin = 1').all();
+    if (image) for (const a of admins) // pictures are kept on the admin's space (100 MB), not the sender's
+      if (await usage(db, a.id) + image.length > ADMIN_LIMIT) throw new HttpError(413, 'storage-full');
+    const res = await db.prepare('INSERT INTO help (person_id, text, created) VALUES (?, ?, ?)').bind(me.id, text, Date.now()).run();
+    if (image) await db.prepare('INSERT INTO help_images (help_id, data) VALUES (?, ?)').bind(res.meta.last_row_id, image).run();
     for (const a of admins) {
       const t = TEXT[JSON.parse(a.settings).lang];
-      await notify(env, a.id, { title: t.helpNewTitle(me.name), body: text.slice(0, 180) });
+      await notify(env, a.id, { title: t.helpNewTitle(me.name), body: ((image ? '📷 ' : '') + text).slice(0, 180) });
     }
     return { ok: true };
   }
+  if (m === 'GET' && p === '/help/image') { // the sender and admins can see it
+    const id = Number(new URL(req.url).searchParams.get('id'));
+    const row = await db.prepare('SELECT i.data, h.person_id FROM help_images i JOIN help h ON h.id = i.help_id WHERE i.help_id = ?').bind(id).first();
+    if (!row || (!me.is_admin && row.person_id !== me.id)) throw new HttpError(404, 'no-image');
+    return { data: row.data };
+  }
   if (m === 'GET' && p === '/help') {
-    const sql = 'SELECT h.id, h.text, h.created, h.solved, p.name FROM help h JOIN people p ON p.id = h.person_id '
+    const sql = 'SELECT h.id, h.text, h.created, h.solved, p.name, EXISTS (SELECT 1 FROM help_images i WHERE i.help_id = h.id) AS hasImage FROM help h JOIN people p ON p.id = h.person_id '
       + (me.is_admin ? '' : 'WHERE h.person_id = ? ') + 'ORDER BY h.solved, h.created DESC';
     const stmt = db.prepare(sql);
     const { results } = await (me.is_admin ? stmt : stmt.bind(me.id)).all();
-    return results.map(r => ({ ...r, solved: !!r.solved }));
+    return results.map(r => ({ ...r, solved: !!r.solved, hasImage: !!r.hasImage }));
   }
   if (m === 'PUT' && p === '/settings') {
     const settings = cleanSettings(body.settings || {}, JSON.parse(me.settings));
@@ -216,6 +233,20 @@ async function route(req, env) {
     const t = TEXT[JSON.parse(me.settings).lang];
     const status = await sendPush(sub, { title: t.testTitle, body: t.testBody }, env);
     return { ok: status < 300, status };
+  }
+  // Clock → Timers: up to 6 hours each. The cron job sends "Timer finished" at the end, even if the app is closed.
+  if (m === 'GET' && p === '/timers') return runningTimers(db, me.id);
+  if (m === 'POST' && p === '/timers') {
+    const minutes = Number(body.minutes);
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > MAX_TIMER_MINUTES) throw new HttpError(400, 'bad-timer');
+    const { n } = await db.prepare('SELECT COUNT(*) AS n FROM timers WHERE person_id = ? AND sent = 0').bind(me.id).first();
+    if (n >= 10) throw new HttpError(400, 'too-many-timers');
+    await db.prepare('INSERT INTO timers (person_id, ends, minutes) VALUES (?, ?, ?)').bind(me.id, Date.now() + minutes * 60000, minutes).run();
+    return runningTimers(db, me.id);
+  }
+  if (m === 'DELETE' && p === '/timers') {
+    await db.prepare('DELETE FROM timers WHERE id = ? AND person_id = ?').bind(Number(body.id), me.id).run();
+    return runningTimers(db, me.id);
   }
   if (m === 'POST' && p === '/logout') {
     await db.prepare('DELETE FROM sessions WHERE token = ?').bind(token).run();
@@ -245,12 +276,13 @@ async function route(req, env) {
       const id = String(body.id);
       if (id === me.id) throw new HttpError(400, 'cannot-remove-self');
       await db.batch(['DELETE FROM subs WHERE person_id = ?', 'DELETE FROM sessions WHERE person_id = ?', 'DELETE FROM days WHERE person_id = ?',
-        'DELETE FROM help WHERE person_id = ?', 'DELETE FROM plans WHERE person_id = ?', 'DELETE FROM people WHERE id = ?'].map(sql => db.prepare(sql).bind(id)));
+        'DELETE FROM help_images WHERE help_id IN (SELECT id FROM help WHERE person_id = ?)', 'DELETE FROM help WHERE person_id = ?', 'DELETE FROM plans WHERE person_id = ?', 'DELETE FROM timers WHERE person_id = ?', 'DELETE FROM people WHERE id = ?'].map(sql => db.prepare(sql).bind(id)));
       return { ok: true };
     }
     if (m === 'GET' && p === '/admin/usage') {
-      const { results } = await db.prepare('SELECT id FROM people').all();
-      return { limit: USAGE_LIMIT, people: Object.fromEntries(await Promise.all(results.map(async r => [r.id, await usage(db, r.id)]))) };
+      const { results } = await db.prepare('SELECT id, is_admin FROM people').all();
+      return { limit: USAGE_LIMIT, limits: Object.fromEntries(results.map(r => [r.id, limitFor(r)])),
+        people: Object.fromEntries(await Promise.all(results.map(async r => [r.id, await usage(db, r.id)]))) };
     }
     if (m === 'POST' && p === '/admin/help-solved') { // tick / untick; ticking tells the sender
       const id = Number(body.id), solved = body.solved === true;
@@ -268,12 +300,15 @@ async function route(req, env) {
 }
 
 // Not exported: Cloudflare only allows functions/handlers as exports from this file.
-const USAGE_LIMIT = 5 * 1024 * 1024; // 5 MB per person: their days, Help messages and "For later" tasks
+const USAGE_LIMIT = 5 * 1024 * 1024;   // 5 MB per person: their days, Help messages and "For later" tasks
+const ADMIN_LIMIT = 100 * 1024 * 1024; // 100 MB for the admin, whose space also holds every picture sent in Help
+const limitFor = person => person.is_admin ? ADMIN_LIMIT : USAGE_LIMIT;
 const bytes = s => new TextEncoder().encode(s).length;
 async function usage(db, personId) {
   const r = await db.prepare(`SELECT
       (SELECT COALESCE(SUM(length(CAST(day AS BLOB))), 0) FROM days WHERE person_id = ?1) +
       (SELECT COALESCE(SUM(length(CAST(text AS BLOB))), 0) FROM help WHERE person_id = ?1) +
+      CASE WHEN (SELECT is_admin FROM people WHERE id = ?1) = 1 THEN (SELECT COALESCE(SUM(length(data)), 0) FROM help_images) ELSE 0 END +
       (SELECT COALESCE(SUM(length(CAST(text AS BLOB))), 0) FROM plans WHERE person_id = ?1 AND added = 0) AS n`).bind(personId).first();
   return r.n;
 }
@@ -457,7 +492,35 @@ export function dueReminders(person, now) {
 }
 
 // shortcut: sends one by one inside a single cron run; fine for a family, rework if it grows past ~10 people.
+async function runningTimers(db, personId) {
+  const { results } = await db.prepare('SELECT id, ends, minutes FROM timers WHERE person_id = ? AND sent = 0 AND ends > ? ORDER BY ends').bind(personId, Date.now()).all();
+  return results;
+}
+export function fmtDuration(minutes, lang) { // 90 -> "1 h 30 min" / "1 giờ 30 phút"
+  const h = Math.floor(minutes / 60), m = minutes % 60, [H, M] = lang === 'vi' ? ['giờ', 'phút'] : ['h', 'min'];
+  return [h && `${h} ${H}`, m && `${m} ${M}`].filter(Boolean).join(' ');
+}
+// Timers ending within the next minute: claim each one, wait until its exact second, then send "Timer finished".
+// (The cron job runs once a minute; waiting inside the run makes the notification arrive on time, not up to a minute late.)
+async function sendTimers(env, now) {
+  const db = env.DB;
+  const { results } = await db.prepare(`SELECT t.id, t.person_id, t.ends, t.minutes, p.settings FROM timers t JOIN people p ON p.id = t.person_id
+      WHERE t.sent = 0 AND t.ends <= ?`).bind(now.getTime() + 60000).all();
+  await Promise.all(results.map(async t => {
+    const claimed = await db.prepare('UPDATE timers SET sent = 1 WHERE id = ? AND sent = 0').bind(t.id).run();
+    if (!claimed.meta.changes) return; // another run already has it
+    const wait = t.ends - Date.now();
+    if (wait > 0) await new Promise(r => setTimeout(r, wait));
+    const tx = TEXT[JSON.parse(t.settings).lang];
+    await notify(env, t.person_id, { title: tx.timerTitle, body: tx.timerBody(t.minutes), tag: 'timer-' + t.id, ttl: 3600 });
+  }));
+  await db.prepare('DELETE FROM timers WHERE sent = 1 AND ends < ?').bind(now.getTime() - 864e5).run(); // tidy up old ones
+}
+
 async function sendReminders(env, now) {
+  await Promise.all([sendTimers(env, now).catch(e => console.error('timers failed', e)), sendDailyReminders(env, now)]);
+}
+async function sendDailyReminders(env, now) {
   const db = env.DB;
   const { results: people } = await db.prepare('SELECT id, settings, last_summary, last_morning, last_water FROM people').all();
   const { results: plans } = await db.prepare(`SELECT pl.id, pl.person_id, pl.text, pl.date, pl.time, pl.added, pl.last_slot,

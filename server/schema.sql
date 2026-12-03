@@ -27,6 +27,19 @@ CREATE TABLE IF NOT EXISTS help (
   created INTEGER NOT NULL,
   solved INTEGER NOT NULL DEFAULT 0
 );
+-- One picture per Help message (optional), as a JPEG data URL; kept apart so the message list stays light.
+CREATE TABLE IF NOT EXISTS help_images (
+  help_id INTEGER PRIMARY KEY,
+  data TEXT NOT NULL
+);
+-- Clock → Timers (up to 6 hours). sent = 1 once "Timer finished" has gone out; old ones are tidied up after a day.
+CREATE TABLE IF NOT EXISTS timers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  person_id TEXT NOT NULL,
+  ends INTEGER NOT NULL,        -- when it reaches 0 (ms since 1970)
+  minutes INTEGER NOT NULL,
+  sent INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS sessions (
   token TEXT PRIMARY KEY,
   person_id TEXT NOT NULL,

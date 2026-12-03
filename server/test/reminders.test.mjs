@@ -1,6 +1,6 @@
 // Self-check for days/rollover, reminder timing, time zones and input cleaning.
 import assert from 'node:assert';
-import { dueReminders, sentTaskMessage, sentStatus, fillArchiveGaps, defaultSettings, cleanSettings, cleanDay, localNow, newDay, fromOldFormat } from '../index.js';
+import { dueReminders, sentTaskMessage, sentStatus, fillArchiveGaps, isPicture, fmtDuration, defaultSettings, cleanSettings, cleanDay, localNow, newDay, fromOldFormat } from '../index.js';
 
 const T = (text, done = false, repeat = false) => ({ text, done, repeat });
 const person = (lang, tz, data, extra = {}, last = {}) =>
@@ -202,5 +202,17 @@ assert.deepStrictEqual(sentStatus({ id: 13, text: 'Gift', time: '18:00', added: 
   assert.deepStrictEqual(a['2026-12-03'].tasks, [T('Drink water', false, true)]); // rebuilt from 12-02
   assert.deepStrictEqual(fillArchiveGaps({}, [], '2026-12-04'), {});
 }
+
+// ---- Help pictures: only real image data, and not too big ----
+assert.ok(isPicture('data:image/jpeg;base64,/9j/4AAQSkZJRg=='));
+assert.ok(!isPicture('data:text/html;base64,PGgxPg=='));
+assert.ok(!isPicture('javascript:alert(1)'));
+assert.ok(!isPicture('data:image/jpeg;base64,' + 'A'.repeat(1_500_000)));
+
+// ---- Clock → Timers: how the length is written in the "Timer finished" notification ----
+assert.strictEqual(fmtDuration(25, 'en'), '25 min');
+assert.strictEqual(fmtDuration(90, 'en'), '1 h 30 min');
+assert.strictEqual(fmtDuration(360, 'en'), '6 h');
+assert.strictEqual(fmtDuration(90, 'vi'), '1 giờ 30 phút');
 
 console.log('reminders + days OK');
