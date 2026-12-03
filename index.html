@@ -208,6 +208,10 @@
 <!-- Welcome: shown once to each person -->
 <div id="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title" hidden>
   <div class="box">
+    <div class="seg" id="welcome-lang" role="group" aria-label="Language · Ngôn ngữ" style="margin-bottom:24px">
+      <button type="button" data-lang="en">English</button>
+      <button type="button" data-lang="vi">Tiếng Việt</button>
+    </div>
     <h1 id="welcome-title" data-t="welcomeTitle"></h1>
     <p class="muted" data-t="welcomeIntro" style="margin:0"></p>
     <ol id="welcome-steps"></ol>
@@ -487,8 +491,8 @@
   </footer>
 </main>
 <script>
-  const VERSION = 21; // whole number, bump on every release so installed copies update themselves (older copies only read whole numbers)
-  const VERSION_NAME = '13.8'; // what the footer shows
+  const VERSION = 22; // whole number, bump on every release so installed copies update themselves (older copies only read whole numbers)
+  const VERSION_NAME = '13.9'; // what the footer shows
   const API = location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://daily-checklist.danganhle99.workers.dev';
 
   // Home Screen apps can keep an old copy of this page for a long time. Ask GitHub for the latest
@@ -741,6 +745,11 @@
 
   // Developer's Log (menu → 📜): every version, newest first, in plain words. Add an entry with every release.
   const DEVLOG = [
+    { v: '13.9', date: '2026-12-04',
+      en: ['The welcome screen has an English / Tiếng Việt choice at the top. It changes the app\'s language straight away.',
+           'Fixed: the welcome screen always shows in each person\'s own language.'],
+      vi: ['Màn hình chào mừng có lựa chọn English / Tiếng Việt ở trên cùng. Chọn là đổi ngôn ngữ ứng dụng ngay.',
+           'Sửa lỗi: màn hình chào mừng luôn hiện bằng ngôn ngữ của từng người.'] },
     { v: '13.8', date: '2026-12-04',
       en: ['New welcome screen: the first time each person opens the app, it shows how to turn on notifications. Tick "I understood" to continue.',
            'The Clock now starts with three big boxes: Live Timer, Stopwatch and Timers.',
@@ -907,6 +916,8 @@
     $('ver').textContent = VERSION_NAME;
     $('live-close').setAttribute('aria-label', t('close')); $('live-turn').setAttribute('aria-label', t('turn'));
     $('for-other').textContent = t('forOther');
+    $('welcome-steps').innerHTML = WELCOME[lang] || WELCOME.en; // fixed text written here, never user input
+    document.querySelectorAll('#welcome-lang button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === lang));
     $('set-size').options[0].text = t('standard'); $('set-size').options[1].text = t('big');
   }
   function status(msg) { $('sync-status').textContent = msg || ''; }
@@ -1296,7 +1307,6 @@
       days = r.recent;
       serverEmpty = !Object.keys(days).length;
       popupShown = r.popupShown;
-      if (!r.welcomed && $('welcome').hidden) showWelcome();
       savePlans(r.plans || []);
       saveSent(r.sentToday || []);
       applyTextSize(me.settings.textSize || 'standard');
@@ -1305,6 +1315,7 @@
       localStorage.setItem('popupShown', JSON.stringify(popupShown));
       if (me.settings.tz !== deviceTz) saveSettings({ tz: deviceTz }); // reminders follow this phone's time zone
       if (lang !== me.settings.lang) { lang = me.settings.lang; translate(); }
+      if (!r.welcomed && $('welcome').hidden) showWelcome(); // after the language is set, so it's in the person's own language
       $('bar-who').textContent = t('signedInAs')(me.name);
       const screen = current();
       if (screen === 'pick' || screen === 'pin' || !screen) show('today');
@@ -1504,6 +1515,12 @@
     $('welcome-steps').innerHTML = WELCOME[lang] || WELCOME.en; // fixed text written here, never user input
     $('welcome-ok').checked = false; $('welcome').hidden = false;
   }
+  // Language choice on the welcome screen: switches straight away and is saved for this person (same as Settings → Language).
+  document.querySelectorAll('#welcome-lang button').forEach(b => b.onclick = () => {
+    if (b.dataset.lang === lang) return;
+    lang = b.dataset.lang; translate();
+    if (me) { me.settings.lang = lang; saveSettings({ lang }); }
+  });
   $('welcome-ok').onchange = () => {
     if (!$('welcome-ok').checked) return;
     api('/welcomed', 'PUT').catch(() => {});
