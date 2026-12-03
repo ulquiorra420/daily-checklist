@@ -159,7 +159,12 @@
   .welcome-ok input { width:28px; height:28px; accent-color:var(--accent); }
   /* Live Timer: full screen, black; × top-left and the turn symbol bottom-right, both faded */
   #live { position:fixed; inset:0; z-index:40; background:#000; color:#fff; overflow:hidden; }
-  #live-inner { position:absolute; top:0; left:0; display:flex; align-items:center; justify-content:center; transform-origin:0 0; }
+  /* Follows the phone by itself (100% of the screen, so it's never the old shape while iPhone turns);
+     only the turn symbol gives it a swapped size in px and rotates it */
+  #live-inner { position:absolute; top:0; left:0; width:100%; height:100%; display:flex; align-items:center; justify-content:center; transform-origin:0 0; }
+  html.live-open, html.live-open body { overflow:hidden; overscroll-behavior:none; } /* nothing behind the clock can scroll or widen the page */
+  #live { overscroll-behavior:none; touch-action:none; }
+  #live-tm { touch-action:pan-y; }
   #live-close, #live-turn { position:absolute; background:none; border:0; color:#fff; opacity:.4; cursor:pointer; padding:10px; line-height:0; }
   #live-close { top:max(8px, env(safe-area-inset-top)); left:max(8px, env(safe-area-inset-left)); font-size:30px; line-height:1; }
   #live-turn { bottom:max(8px, env(safe-area-inset-bottom)); right:max(8px, env(safe-area-inset-right)); }
@@ -494,8 +499,8 @@
   </footer>
 </main>
 <script>
-  const VERSION = 23; // whole number, bump on every release so installed copies update themselves (older copies only read whole numbers)
-  const VERSION_NAME = '13.10'; // what the footer shows
+  const VERSION = 24; // whole number, bump on every release so installed copies update themselves (older copies only read whole numbers)
+  const VERSION_NAME = '13.11'; // what the footer shows
   const API = location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://daily-checklist.danganhle99.workers.dev';
 
   // Home Screen apps can keep an old copy of this page for a long time. Ask GitHub for the latest
@@ -748,11 +753,16 @@
 
   // Developer's Log (menu → 📜): every version, newest first, in plain words. Add an entry with every release.
   const DEVLOG = [
+    { v: '13.11', date: '2026-12-04',
+      en: ['Fixed the clock screens getting too big (and scrollable) when the phone itself is turned, and the app staying enlarged after closing them.'],
+      vi: ['Sửa lỗi màn hình đồng hồ bị quá to (và cuộn được) khi xoay điện thoại, và ứng dụng vẫn bị phóng to sau khi đóng.'] },
     { v: '13.10', date: '2026-12-04',
-      en: ['Fixed the Live Timer, Stopwatch and Timers being too big and cut off when turned horizontal (with Big text size on).',
-           'Fixed the app looking enlarged after leaving the clock on iPhone.'],
-      vi: ['Sửa lỗi Đồng hồ trực tiếp, Bấm giờ và Hẹn giờ bị quá to và mất một phần khi xoay ngang (khi dùng cỡ chữ Lớn).',
-           'Sửa lỗi ứng dụng bị phóng to sau khi thoát đồng hồ trên iPhone.'] },
+      en: ['Tried to fix the Live Timer, Stopwatch and Timers being too big and cut off when turned horizontal (with Big text size on).',
+           'Tried to fix the app looking enlarged after leaving the clock on iPhone.',
+           'However, the problem was not resolved when the phone itself was turned (it was fine with the turn button). See 13.11.'],
+      vi: ['Thử sửa lỗi Đồng hồ trực tiếp, Bấm giờ và Hẹn giờ bị quá to và mất một phần khi xoay ngang (khi dùng cỡ chữ Lớn).',
+           'Thử sửa lỗi ứng dụng bị phóng to sau khi thoát đồng hồ trên iPhone.',
+           'Tuy nhiên, lỗi vẫn chưa được giải quyết khi xoay điện thoại (dùng nút xoay thì không bị). Xem bản 13.11.'] },
     { v: '13.9', date: '2026-12-04',
       en: ['The welcome screen has an English / Tiếng Việt choice at the top. It changes the app\'s language straight away.',
            'Fixed: the welcome screen always shows in each person\'s own language.'],
@@ -1451,7 +1461,7 @@
     // toggleAttribute, not .hidden: the analog face is an SVG, where .hidden does nothing
     $('live-dig').toggleAttribute('hidden', mode !== 'digital'); $('live-ana').toggleAttribute('hidden', mode !== 'analog');
     $('live-sw').toggleAttribute('hidden', mode !== 'stopwatch'); $('live-tm').toggleAttribute('hidden', mode !== 'timers');
-    $('live').hidden = false;
+    $('live').hidden = false; document.documentElement.classList.add('live-open');
     if (mode === 'stopwatch') renderStopwatch();
     if (mode === 'timers') {
       $('timer-msg').textContent = ''; renderTimers();
@@ -1460,8 +1470,15 @@
     layoutLive(); keepAwake();
     cancelAnimationFrame(liveRaf); liveRaf = requestAnimationFrame(tickLive);
   }
+  // iPhone can be left zoomed in after the screen turns; nudging the page's zoom setting puts it back to normal.
+  function resetZoom() {
+    const m = document.querySelector('meta[name=viewport]'), normal = 'width=device-width, initial-scale=1, maximum-scale=1';
+    m.setAttribute('content', normal + ', user-scalable=no');
+    setTimeout(() => { m.setAttribute('content', normal); scrollTo(0, 0); }, 150);
+  }
   function closeLive() {
     $('live').hidden = true; cancelAnimationFrame(liveRaf);
+    document.documentElement.classList.remove('live-open'); resetZoom();
     try { wakeLock?.release(); } catch {} wakeLock = null;
   }
   async function keepAwake() { // keep the screen on while it shows (where the phone allows it)
@@ -1469,13 +1486,13 @@
   }
   function layoutLive() {
     if ($('live').hidden) return;
-    const W = innerWidth, H = innerHeight, phonePortrait = H >= W;
+    const W = $('live').clientWidth, H = $('live').clientHeight, phonePortrait = H >= W; // the full-screen box itself
     if (lastPortrait !== null && lastPortrait !== phonePortrait) liveFlip = false; // turning the phone always wins
     lastPortrait = phonePortrait;
     const portrait = phonePortrait !== liveFlip, inner = $('live-inner');
     const w = liveFlip ? H : W, h = liveFlip ? W : H;
-    inner.style.width = w + 'px'; inner.style.height = h + 'px';
-    inner.style.transform = liveFlip ? `translateX(${W}px) rotate(90deg)` : 'none';
+    inner.style.width = liveFlip ? w + 'px' : ''; inner.style.height = liveFlip ? h + 'px' : '';
+    inner.style.transform = liveFlip ? `translateX(${W}px) rotate(90deg)` : '';
     inner.classList.toggle('portrait', portrait);
     const big = portrait ? Math.min(w * 0.5, h * 0.25) : Math.min(h * 0.5, w * 0.22);
     $('ld-h').style.fontSize = $('ld-m').style.fontSize = $('ld-sep').style.fontSize = big + 'px';
@@ -1513,10 +1530,12 @@
     }
     liveRaf = requestAnimationFrame(tickLive);
   }
-  $('live-close').onclick = () => { closeLive(); scrollTo(0, 0); };
+  $('live-close').onclick = closeLive;
+  // iPhone can still drag the page behind with a finger; block that on the clock screens (the Timers list may still scroll).
+  $('live').addEventListener('touchmove', e => { if (!e.target.closest('#live-tm')) e.preventDefault(); }, { passive: false });
   $('live-turn').onclick = () => { liveFlip = !liveFlip; layoutLive(); };
   // Turning an iPhone reports the new screen size a moment late: measure again shortly after.
-  const relayoutSoon = () => { layoutLive(); for (const ms of [100, 300, 700]) setTimeout(layoutLive, ms); };
+  const relayoutSoon = () => { layoutLive(); for (const ms of [100, 300, 700]) setTimeout(layoutLive, ms); if (!$('live').hidden) setTimeout(resetZoom, 400); };
   addEventListener('resize', relayoutSoon);
   addEventListener('orientationchange', relayoutSoon);
   window.visualViewport?.addEventListener('resize', relayoutSoon);
