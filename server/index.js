@@ -172,14 +172,14 @@ async function route(req, env) {
     return { ok: true };
   }
   if (m === 'GET' && p === '/archive') {
-    const { results } = await db.prepare('SELECT date, day FROM days WHERE person_id = ?').bind(me.id).all();
-    return Object.fromEntries(results.map(r => { const day = JSON.parse(r.day);
-      return [r.date, { done: day.tasks.filter(t => t.done).length, total: day.tasks.length, notes: day.notes.length }]; }));
+    const all = await fullArchive(db, me);
+    return Object.fromEntries(Object.entries(all).map(([date, day]) =>
+      [date, { done: day.tasks.filter(t => t.done).length, total: day.tasks.length, notes: day.notes.length, ...(day.notOpened && { notOpened: true }) }]));
   }
   if (m === 'GET' && p === '/archive/day') {
-    const row = await db.prepare('SELECT day FROM days WHERE person_id = ? AND date = ?').bind(me.id, new URL(req.url).searchParams.get('date')).first();
-    if (!row) throw new HttpError(404, 'no-day');
-    return JSON.parse(row.day);
+    const day = (await fullArchive(db, me))[new URL(req.url).searchParams.get('date')];
+    if (!day) throw new HttpError(404, 'no-day');
+    return day;
   }
 
   // Help: anyone can send; only admins read everything and mark messages solved.
@@ -281,6 +281,32 @@ async function recentDays(db, personId) {
   const { results } = await db.prepare('SELECT date, day FROM days WHERE person_id = ? ORDER BY date DESC LIMIT 2').bind(personId).all();
   return Object.fromEntries(results.map(r => [r.date, JSON.parse(r.day)]));
 }
+// The Archive is a diary of every day, but a day is only saved when the app is opened that day. For the days in
+// between, rebuild what the list was: the unfinished and repeat-daily tasks carried over (same rule as midnight),
+// plus that day's "For later" tasks, all not done. Shown with notOpened: true. Nothing is written to the database.
+async function fullArchive(db, me) {
+  const today = localNow(new Date(), JSON.parse(me.settings).tz).date;
+  const { results } = await db.prepare('SELECT date, day FROM days WHERE person_id = ? ORDER BY date').bind(me.id).all();
+  if (!results.length) return {};
+  const { results: plans } = await db.prepare(`SELECT pl.id, pl.text, pl.date, pl.time,
+      CASE WHEN pl.by_id != pl.person_id THEN b.name END AS by_name FROM plans pl LEFT JOIN people b ON b.id = pl.by_id
+      WHERE pl.person_id = ? AND pl.date >= ? AND pl.date < ? ORDER BY pl.time, pl.id`).bind(me.id, results[0].date, today).all();
+  return fillArchiveGaps(Object.fromEntries(results.map(r => [r.date, JSON.parse(r.day)])), plans, today);
+}
+export function fillArchiveGaps(saved, plans, today) { // pure, so it can be tested
+  const out = { ...saved }, dates = Object.keys(saved).sort();
+  if (!dates.length) return out;
+  for (let d = dates[0]; d < today; d = nextDate(d)) {
+    if (out[d]) continue;
+    const day = newDay(out, d);
+    for (const p of plans.filter(p => p.date === d))
+      day.tasks.push({ text: p.text, done: false, repeat: false, time: p.time, plan: p.id, ...(p.by_name && { by: p.by_name }) });
+    out[d] = { ...day, notOpened: true };
+  }
+  return out;
+}
+const nextDate = date => new Date(Date.parse(date + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
+
 // Tasks this person sent to someone else for today (their own time zone), whether or not they're already in the
 // other person's list, with done = whether that person has ticked it off. Shown in the "Sent today" section.
 async function sentToday(db, me) {

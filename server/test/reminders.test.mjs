@@ -1,6 +1,6 @@
 // Self-check for days/rollover, reminder timing, time zones and input cleaning.
 import assert from 'node:assert';
-import { dueReminders, sentTaskMessage, sentStatus, defaultSettings, cleanSettings, cleanDay, localNow, newDay, fromOldFormat } from '../index.js';
+import { dueReminders, sentTaskMessage, sentStatus, fillArchiveGaps, defaultSettings, cleanSettings, cleanDay, localNow, newDay, fromOldFormat } from '../index.js';
 
 const T = (text, done = false, repeat = false) => ({ text, done, repeat });
 const person = (lang, tz, data, extra = {}, last = {}) =>
@@ -182,5 +182,25 @@ assert.deepStrictEqual(sentStatus({ id: 12, text: 'Buy groceries', time: '16:00'
 assert.strictEqual(sentStatus({ id: 12, text: 'Buy groceries', time: '16:00', added: 1, to_name: 'mum', day: theirDay(true) }).done, true);
 assert.deepStrictEqual(sentStatus({ id: 13, text: 'Gift', time: '18:00', added: 0, to_name: 'mum', day: null }),
   { id: 13, text: 'Gift', time: '18:00', to: 'mum', inList: false, done: false }); // not on their list yet (app not opened)
+
+// ---- Archive: days the app wasn't opened are rebuilt, not shown as "Nothing recorded" ----
+{
+  const saved = {
+    '2026-11-28': { tasks: [T('Drink water', true, true), T('Call bank'), T('Buy rice', true)], notes: ['busy'] },
+    '2026-12-02': { tasks: [T('Drink water', false, true)], notes: [] },
+  };
+  const plans = [{ id: 7, text: 'Sac loa', date: '2026-11-30', time: '22:00', by_name: null }, { id: 8, text: 'Gift', date: '2026-11-30', time: '09:00', by_name: 'mum' }];
+  const a = fillArchiveGaps(saved, plans, '2026-12-04');
+  assert.deepStrictEqual(Object.keys(a).sort(), ['2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03']); // up to yesterday
+  assert.strictEqual(a['2026-11-28'], saved['2026-11-28']); // saved days untouched
+  assert.ok(!a['2026-12-02'].notOpened);
+  assert.deepStrictEqual(a['2026-11-29'].tasks, [T('Drink water', false, true), T('Call bank')]); assert.strictEqual(a['2026-11-29'].notOpened, true);
+  assert.deepStrictEqual(a['2026-11-29'].notes, []);
+  assert.deepStrictEqual(a['2026-11-30'].tasks, [T('Drink water', false, true), T('Call bank'),
+    { ...T('Sac loa'), time: '22:00', plan: 7 }, { ...T('Gift'), time: '09:00', plan: 8, by: 'mum' }]); // that day's For-later tasks
+  assert.deepStrictEqual(a['2026-12-01'].tasks, [T('Drink water', false, true), T('Call bank')]); // For-later ones don't roll on
+  assert.deepStrictEqual(a['2026-12-03'].tasks, [T('Drink water', false, true)]); // rebuilt from 12-02
+  assert.deepStrictEqual(fillArchiveGaps({}, [], '2026-12-04'), {});
+}
 
 console.log('reminders + days OK');

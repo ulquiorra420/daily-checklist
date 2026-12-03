@@ -109,6 +109,11 @@
   footer { margin-top:32px; font-size:14px; color:var(--muted); }
   footer p { margin:0 0 6px; }
   [hidden] { display:none !important; }
+  /* How this app works */
+  .guide h2 { margin:24px 0 6px; }
+  .guide ul { list-style:disc; padding-left:22px; margin:0 0 8px; }
+  .guide li { display:list-item; background:none; padding:3px 0; margin:0; border-radius:0; }
+  .guide p { margin:4px 0 8px; }
   #ptr { height:0; overflow:hidden; display:flex; justify-content:center; align-items:center; transition:height .2s; }
   #ptr .spin { width:24px; height:24px; border:3px solid var(--muted); border-top-color:var(--accent); border-radius:50%; }
   #ptr.loading .spin { animation:spin .8s linear infinite; }
@@ -122,6 +127,7 @@
 <div id="backdrop" hidden></div>
 <nav id="bar" aria-label="Menu" hidden>
   <p class="muted" id="bar-who" style="margin:0 0 16px"></p>
+  <button class="item" id="go-today"><span class="ico" aria-hidden="true">📋</span><span data-t="checklist"></span></button>
   <button class="item" id="go-settings"><span class="ico" aria-hidden="true">⚙️</span><span data-t="settings"></span></button>
   <button class="item" id="go-archive"><span class="ico" aria-hidden="true">🗂️</span><span data-t="archive"></span></button>
   <button class="item" id="go-usage"><span class="ico" aria-hidden="true">📊</span><span data-t="usage"></span></button>
@@ -292,6 +298,7 @@
     <h2 data-t="note" id="day-notes-title"></h2>
     <ul class="day-notes" id="day-notes"></ul>
     <p class="muted" id="day-legacy" style="font-size:14px" data-t="legacy"></p>
+    <p class="muted" id="day-notopened" style="font-size:14px" data-t="notOpenedInfo" hidden></p>
   </section>
 
   <!-- 7. Usage -->
@@ -309,7 +316,8 @@
   <section id="help" hidden>
     <button class="link back-today" data-t="backToday"></button>
     <h1 data-t="help" style="margin:16px 0"></h1>
-    <form id="help-form" style="flex-direction:column">
+    <button class="day-btn" id="go-guide"><span data-t="guideTitle"></span><span class="muted">›</span></button>
+    <form id="help-form" style="flex-direction:column;margin-top:16px">
       <label for="help-text" data-t="helpPrompt"></label>
       <textarea id="help-text" rows="4" maxlength="2000"></textarea>
       <button class="main" data-t="send" style="align-self:flex-end"></button>
@@ -319,14 +327,21 @@
     <div id="help-list"></div>
   </section>
 
+  <!-- 9. How this app works -->
+  <section id="guide" hidden>
+    <button class="link" id="back-help" data-t="backHelp"></button>
+    <h1 data-t="guideTitle" style="margin:16px 0"></h1>
+    <div class="guide" id="guide-text"></div>
+  </section>
+
   <footer>
     <p id="sync-status"></p>
     <p><span data-t="version"></span> <span id="ver"></span> · <span data-t="pullHint"></span></p>
   </footer>
 </main>
 <script>
-  const VERSION = 17; // whole number, bump on every release so installed copies update themselves (older copies only read whole numbers)
-  const VERSION_NAME = '13.4'; // what the footer shows
+  const VERSION = 18; // whole number, bump on every release so installed copies update themselves (older copies only read whole numbers)
+  const VERSION_NAME = '13.5'; // what the footer shows
   const API = location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://daily-checklist.danganhle99.workers.dev';
 
   // Home Screen apps can keep an old copy of this page for a long time. Ask GitHub for the latest
@@ -379,6 +394,8 @@
       assignHint: '⏰ Their phone gets a notification at this time, then every 15 minutes until they tick it off (until midnight).',
       pickPerson: 'Choose who it is for.', needText: 'Write the task.', addedBy: n => `Added by ${n}`, forName: n => `Sent to ${n}`,
       assignSent: n => `Sent to ${n} ✓`, sentToday: 'Sent today', theyDone: '✅ Done', theyNotDone: 'Not done yet',
+      checklist: 'Checklist', guideTitle: '📖 How this app works', backHelp: '← Help',
+      notOpened: 'app not opened', notOpenedInfo: "The app wasn't opened this day. This is what was on the list.",
     },
     vi: {
       today: 'Hôm nay', add: 'Thêm', addPlaceholder: 'Thêm việc…', del: 'Xoá?', sure: 'Chắc chưa?',
@@ -418,7 +435,115 @@
       assignHint: '⏰ Điện thoại của họ sẽ nhận thông báo vào giờ này, rồi cứ 15 phút một lần cho đến khi họ đánh dấu xong (đến nửa đêm).',
       pickPerson: 'Hãy chọn người nhận.', needText: 'Hãy viết việc cần làm.', addedBy: n => `Thêm bởi ${n}`, forName: n => `Gửi cho ${n}`,
       assignSent: n => `Đã gửi cho ${n} ✓`, sentToday: 'Đã gửi hôm nay', theyDone: '✅ Đã xong', theyNotDone: 'Chưa xong',
+      checklist: 'Danh sách việc', guideTitle: '📖 Cách dùng ứng dụng', backHelp: '← Trợ giúp',
+      notOpened: 'không mở ứng dụng', notOpenedInfo: 'Ngày này không mở ứng dụng. Đây là những việc có trong danh sách hôm đó.',
     },
+  };
+
+  // "How this app works" (Help → 📖). Plain, fixed text; keep it up to date when features change.
+  const GUIDE = {
+    en: `
+      <h2>📋 Your daily list</h2>
+      <ul>
+        <li>Each day you get a fresh list. Tick ☐ a task when it's done.</li>
+        <li>Tap <b>🔁</b> on a task to make it come back every day.</li>
+        <li>Tap <b>×</b> twice to delete a task.</li>
+        <li>Hold <b>⠿</b> and drag to move a task up or down.</li>
+        <li>At midnight, unfinished tasks move to the next day ("For later" tasks stay on their own day).</li>
+      </ul>
+      <h2>➕ Adding a task</h2>
+      <ul>
+        <li><b>For today</b>: type it and tap <b>Add</b>.</li>
+        <li><b>For later</b>: pick a date and time. You get a reminder at that time, then every 15 minutes until you tick it off. The reminders stop at midnight, and the task stays on that day only.</li>
+        <li><b>👤 For someone else</b>: pick a person, write the task, choose a date and time. They get a message right away. At that time their phone reminds them, then every 15 minutes until they tick it off (until midnight).</li>
+      </ul>
+      <h2>📅 Upcoming</h2>
+      <ul>
+        <li>Tasks waiting for a future day. On that day they move into the list.</li>
+        <li><b>Sent to …</b> means you sent it to someone. <b>Added by …</b> means someone sent it to you.</li>
+      </ul>
+      <h2>📨 Sent today</h2>
+      <ul><li>Tasks you sent to someone for today, and whether they've done them (✅).</li></ul>
+      <h2>📝 Notes</h2>
+      <ul><li>Write anything for today. Tap a note to change it.</li></ul>
+      <h2>🗂️ Archive</h2>
+      <ul>
+        <li>A diary of every past day: finished and unfinished tasks, and your notes.</li>
+        <li>Days you didn't open the app are there too, marked "app not opened".</li>
+      </ul>
+      <h2>🔔 Reminders</h2>
+      <ul>
+        <li><b>💧 Water</b>: every 30 minutes from 9:00 to 23:00 (change it in Settings). Ticking "Drink water" doesn't stop it.</li>
+        <li><b>⏩ Morning</b> (10:00): what you didn't finish yesterday.</li>
+        <li><b>📝 Evening</b> (22:30): what's still left today.</li>
+        <li>On iPhone, open the app from its <b>Home Screen icon</b>, then turn on notifications in <b>Settings</b>.</li>
+      </ul>
+      <h2>☰ The menu</h2>
+      <p>Tap ☰ (or swipe right from the left edge):</p>
+      <ul>
+        <li><b>Checklist</b>: back to today's list.</li>
+        <li><b>Settings</b>: language, text size, notifications and reminder times.</li>
+        <li><b>Archive</b>: your past days.</li>
+        <li><b>Usage</b>: how much space your lists use.</li>
+        <li><b>Help</b>: send a message to dannyle, and read this guide.</li>
+      </ul>
+      <h2>🔄 Keeping up to date</h2>
+      <ul>
+        <li>Pull down on the screen to refresh.</li>
+        <li>The app also refreshes by itself, and updates itself when there's a new version.</li>
+        <li>Your changes are saved straight away, and show on any phone you sign in on.</li>
+      </ul>`,
+    vi: `
+      <h2>📋 Danh sách hằng ngày</h2>
+      <ul>
+        <li>Mỗi ngày bạn có một danh sách mới. Đánh dấu ☐ khi làm xong một việc.</li>
+        <li>Bấm <b>🔁</b> ở một việc để việc đó lặp lại mỗi ngày.</li>
+        <li>Bấm <b>×</b> hai lần để xoá một việc.</li>
+        <li>Giữ <b>⠿</b> rồi kéo để đổi thứ tự.</li>
+        <li>Đến nửa đêm, việc chưa xong được chuyển sang ngày hôm sau (việc "Để sau" thì chỉ ở đúng ngày của nó).</li>
+      </ul>
+      <h2>➕ Thêm việc</h2>
+      <ul>
+        <li><b>Cho hôm nay</b>: gõ việc rồi bấm <b>Thêm</b>.</li>
+        <li><b>Để sau</b>: chọn ngày và giờ. Bạn nhận nhắc nhở vào giờ đó, rồi cứ 15 phút một lần cho đến khi đánh dấu xong. Nhắc nhở dừng lúc nửa đêm, và việc chỉ ở đúng ngày đó.</li>
+        <li><b>👤 Cho người khác</b>: chọn người, viết việc, chọn ngày và giờ. Họ nhận tin nhắn ngay. Đến giờ, điện thoại của họ sẽ nhắc, rồi cứ 15 phút một lần cho đến khi họ đánh dấu xong (đến nửa đêm).</li>
+      </ul>
+      <h2>📅 Sắp tới</h2>
+      <ul>
+        <li>Những việc đang chờ đến ngày. Đến ngày đó, việc sẽ vào danh sách.</li>
+        <li><b>Gửi cho …</b> là bạn gửi cho người khác. <b>Thêm bởi …</b> là người khác gửi cho bạn.</li>
+      </ul>
+      <h2>📨 Đã gửi hôm nay</h2>
+      <ul><li>Những việc bạn gửi cho người khác trong hôm nay, và họ đã làm xong chưa (✅).</li></ul>
+      <h2>📝 Ghi chú</h2>
+      <ul><li>Viết bất cứ điều gì cho hôm nay. Bấm vào ghi chú để sửa.</li></ul>
+      <h2>🗂️ Lưu trữ</h2>
+      <ul>
+        <li>Nhật ký của mọi ngày đã qua: việc đã xong, việc chưa xong, và ghi chú.</li>
+        <li>Những ngày bạn không mở ứng dụng cũng có, ghi là "không mở ứng dụng".</li>
+      </ul>
+      <h2>🔔 Nhắc nhở</h2>
+      <ul>
+        <li><b>💧 Uống nước</b>: 30 phút một lần từ 9:00 đến 23:00 (đổi trong Cài đặt). Đánh dấu "Uống nước" không làm dừng nhắc nhở.</li>
+        <li><b>⏩ Buổi sáng</b> (10:00): những việc hôm qua chưa xong.</li>
+        <li><b>📝 Buổi tối</b> (22:30): những việc hôm nay còn lại.</li>
+        <li>Trên iPhone, hãy mở ứng dụng từ <b>biểu tượng trên Màn hình chính</b>, rồi bật thông báo trong <b>Cài đặt</b>.</li>
+      </ul>
+      <h2>☰ Menu</h2>
+      <p>Bấm ☰ (hoặc vuốt từ mép trái sang phải):</p>
+      <ul>
+        <li><b>Danh sách việc</b>: quay lại danh sách hôm nay.</li>
+        <li><b>Cài đặt</b>: ngôn ngữ, cỡ chữ, thông báo và giờ nhắc.</li>
+        <li><b>Lưu trữ</b>: những ngày đã qua.</li>
+        <li><b>Dung lượng</b>: danh sách của bạn chiếm bao nhiêu chỗ.</li>
+        <li><b>Trợ giúp</b>: gửi tin nhắn cho dannyle, và đọc hướng dẫn này.</li>
+      </ul>
+      <h2>🔄 Cập nhật</h2>
+      <ul>
+        <li>Kéo màn hình xuống để làm mới.</li>
+        <li>Ứng dụng cũng tự làm mới, và tự cập nhật khi có phiên bản mới.</li>
+        <li>Thay đổi của bạn được lưu ngay, và hiện trên mọi điện thoại bạn đăng nhập.</li>
+      </ul>`,
   };
 
   const $ = id => document.getElementById(id);
@@ -442,7 +567,7 @@
   let lang = me?.settings?.lang || (navigator.language.startsWith('vi') ? 'vi' : 'en');
   const t = k => T[lang][k];
 
-  const SCREENS = ['pick', 'pin', 'today', 'settings', 'archive', 'archive-day', 'usage', 'help'];
+  const SCREENS = ['pick', 'pin', 'today', 'settings', 'archive', 'archive-day', 'usage', 'help', 'guide'];
   const fmtBytes = n => n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB` : `${(n / 1048576).toFixed(2).replace(/\.?0+$/, '')} MB`;
   const pct = (n, limit) => { const p = n / limit * 100; return p === 0 ? '0' : p < 0.1 ? '<0.1' : p < 10 ? p.toFixed(1) : Math.round(p); };
   function show(id) { for (const s of SCREENS) $(s).hidden = s !== id; closeBar(); }
@@ -890,10 +1015,13 @@
   }
   $('open-bar').onclick = openBar;
   $('backdrop').onclick = closeBar;
+  $('go-today').onclick = () => { renderToday(); show('today'); };
   $('go-settings').onclick = () => { renderSettings(); show('settings'); };
   $('go-archive').onclick = showArchive;
   $('go-usage').onclick = showUsage;
   $('go-help').onclick = showHelp;
+  $('go-guide').onclick = () => { $('guide-text').innerHTML = GUIDE[lang]; show('guide'); scrollTo(0, 0); }; // GUIDE is fixed text written here, never user input
+  $('back-help').onclick = showHelp;
 
   // ---------- 7. Usage ----------
   async function showUsage() {
@@ -965,7 +1093,7 @@
       b.className = 'day-btn';
       b.innerHTML = '<span></span><span class="muted"></span>';
       b.firstChild.textContent = fmtDate(d, { weekday: 'short', month: 'short', day: 'numeric' });
-      b.lastChild.textContent = s ? [s.total && t('dayCount')(s.done, s.total), s.notes && t('notesCount')(s.notes)].filter(Boolean).join(' · ') : t('nothing');
+      b.lastChild.textContent = s ? [s.total && t('dayCount')(s.done, s.total), s.notes && t('notesCount')(s.notes), s.notOpened && t('notOpened')].filter(Boolean).join(' · ') || t('nothing') : t('nothing');
       if (s) b.onclick = () => showArchiveDay(d); else b.disabled = true;
       box.appendChild(b);
     }
@@ -990,6 +1118,7 @@
     for (const x of day.notes) { const li = document.createElement('li'); li.textContent = x; notes.appendChild(li); }
     $('day-notes-title').hidden = !day.notes.length;
     $('day-legacy').hidden = !day.legacy;
+    $('day-notopened').hidden = !day.notOpened;
   }
   document.querySelectorAll('.back-today').forEach(b => b.onclick = () => { renderToday(); show('today'); });
   $('back-archive').onclick = showArchive;
